@@ -141,3 +141,22 @@ test('resource Hosting: form aman, tanpa token/password di URL/storage/log, endp
     assert.ok(headers.includes(key), key);
   }
 });
+
+test('B2-17: CSP header produksi + meta lokal ketat (tanpa unsafe-*, anti-framing di header)', () => {
+  const hosting = JSON.parse(read('firebase.json')).hosting;
+  const header = hosting.headers.flatMap((h) => h.headers)
+    .find((h) => h.key === 'Content-Security-Policy')?.value;
+  assert.ok(header, 'CSP header ada');
+  const html = read('hosting/account-deletion/index.html');
+  const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1];
+  assert.ok(meta, 'meta CSP ada');
+  for (const policy of [header, meta]) {
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|\*;|data: https:/);
+    for (const directive of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'"]) {
+      assert.ok(policy.includes(directive), directive);
+    }
+  }
+  assert.ok(header.includes("frame-ancestors 'none'"));
+  // Produksi tidak mengizinkan koneksi ke localhost (hanya meta untuk emulator).
+  assert.doesNotMatch(header, /127\.0\.0\.1|localhost/);
+});

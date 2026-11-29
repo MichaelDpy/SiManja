@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <!-- Header CSP produksi ada di firebase.json (termasuk frame-ancestors);
+       meta ini juga berlaku di Hosting Emulator yang tidak menerapkan headers. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app http://127.0.0.1:9099 http://127.0.0.1:5001; frame-src https://*.firebaseapp.com https://*.web.app https://accounts.google.com; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Hapus Akun SIMANJA</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="main.js"></script>
