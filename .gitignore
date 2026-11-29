@@ -109,10 +109,12 @@ storage-debug.log
 # Firebase local session
 .firebaserc.local
 
-# CATATAN: google-services.json (Android) dan GoogleService-Info.plist (iOS)
-# adalah konfigurasi client Firebase, BUKAN secret. Harus di-commit setelah
-# FlutterFire CLI dijalankan pada langkah C1/C3.
-# JANGAN tambahkan google-services.json atau GoogleService-Info.plist di sini.
+# Konfigurasi client Firebase disimpan lokal sesuai pilihan tim.
+# Unduh/generate kembali pada komputer tiap anggota; jangan isi key asli
+# pada file *.example.* yang dibagikan melalui Git.
+**/google-services.json
+**/GoogleService-Info.plist
+/frontend/lib/firebase_options.dart
 
 # ─── Environment / secrets ───────────────────────────────────────────────────
 .env
