@@ -46,6 +46,19 @@ export const FROZEN_STATES = Object.freeze([
   States.requested, States.processing, States.completed, States.failed,
 ]);
 
+/**
+ * Retensi tombstone `completed` (dan record job). Durasi BELUM diputuskan
+ * (pemilik data/C12): tombstone dipertahankan tanpa batas waktu dan tidak ada
+ * purge/TTL otomatis sampai keputusan masuk. Isi tombstone minimum: state,
+ * previousState, requestId, requestedAtMs, completedAtMs, updatedAtMs, version.
+ */
+export const TOMBSTONE_RETENTION = Object.freeze({
+  status: 'OPEN',
+  durationMs: null,
+  owner: 'C12',
+  reason: 'anti-rekreasi users/{uid} dari token/pending write lama',
+});
+
 export class DeletionError extends Error {
   /**
    * @param {'unauthenticated'|'permission-denied'|'failed-precondition'|'invalid-argument'} code

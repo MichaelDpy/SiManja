@@ -3,7 +3,7 @@
 // dapat memegang lease bersamaan dan checkpoint basi ditolak.
 import { LIFECYCLE_COLLECTION } from './deletion.js';
 import {
-  JOB_COLLECTION, failedLifecycle, planCheckpoint, planClaim, planFailure, planRelease,
+  JOB_COLLECTION, failedLifecycle, planCheckpoint, planClaim, planComplete, planFailure, planRelease,
 } from './deletion-job.js';
 
 const refs = (db, uid) => ({
@@ -59,6 +59,19 @@ export async function recordFailure(db, uid, lease, { reason, nowMs = Date.now()
     if (plan.exhausted && lifecycleSnap.exists) {
       tx.set(r.lifecycle, failedLifecycle(lifecycleSnap.data(), nowMs));
     }
+    return plan;
+  });
+}
+
+/** B2-12: tutup job dan tulis tombstone completed secara atomik. */
+export async function completeJob(db, uid, lease, { nowMs = Date.now() } = {}) {
+  const r = refs(db, uid);
+  return db.runTransaction(async (tx) => {
+    const [jobSnap, lifecycleSnap] = await Promise.all([tx.get(r.job), tx.get(r.lifecycle)]);
+    const plan = planComplete(data(jobSnap), data(lifecycleSnap), lease, { nowMs });
+    if (!plan.completed) return plan;
+    tx.set(r.job, plan.job);
+    tx.set(r.lifecycle, plan.lifecycle);
     return plan;
   });
 }

@@ -1,10 +1,10 @@
 // B2-08: aturan murni job penghapusan (tanpa emulator).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DeletionError, States, planCancel } from '../functions/src/deletion.js';
+import { DeletionError, States, TOMBSTONE_RETENTION, planCancel, planRequest } from '../functions/src/deletion.js';
 import {
   BACKOFF_CAP_MS, JobStatus, LEASE_MS, MAX_ATTEMPTS, STAGES,
-  backoffMs, failedLifecycle, planCheckpoint, planClaim, planFailure, planRelease,
+  backoffMs, failedLifecycle, planCheckpoint, planClaim, planComplete, planFailure, planRelease,
 } from '../functions/src/deletion-job.js';
 
 const t0 = Date.UTC(2026, 10, 29, 3);
@@ -117,4 +117,37 @@ test('B2-09: release karena batas invocation tanpa attempt; dapat diklaim lagi d
   const again = claim(released, first.lifecycle, 'w2', t0 + 3);
   assert.equal(again.claimed, true);
   assert.equal(again.job.cursor, 'tx_009');
+});
+
+test('B2-12: completed hanya setelah tahap done; tombstone minimum tanpa TTL; idempoten', () => {
+  const first = claim(null, requested, 'w1', t0);
+  rejects(() => planComplete(first.job, first.lifecycle, first.lease, { nowMs: t0 + 1 }), 'stage-not-done');
+  const atDone = planCheckpoint(first.job, first.lease, { stage: 'done', nowMs: t0 + 1 });
+  const lifecycle = { ...first.lifecycle, email: 'tidak-boleh-ikut@example.test', cancelledAtMs: 1 };
+  const plan = planComplete(atDone.job, lifecycle, atDone.lease, { nowMs: t0 + 2 });
+  assert.equal(plan.completed, true);
+  assert.deepEqual(Object.keys(plan.lifecycle).sort(), [
+    'completedAtMs', 'previousState', 'requestId', 'requestedAtMs', 'state', 'updatedAtMs', 'version',
+  ]);
+  assert.equal(plan.lifecycle.state, States.completed);
+  assert.equal(plan.job.status, JobStatus.done);
+  assert.equal(plan.job.leaseOwner, null);
+  // Durasi retensi belum diputuskan: tidak ada TTL tebakan.
+  assert.equal(TOMBSTONE_RETENTION.status, 'OPEN');
+  assert.equal(TOMBSTONE_RETENTION.durationMs, null);
+  assert.deepEqual(planComplete(plan.job, plan.lifecycle, atDone.lease, { nowMs: t0 + 3 }),
+    { completed: false, reason: 'already-completed' });
+  // Setelah completed: tidak dapat diklaim, dibatalkan, atau dimulai ulang.
+  assert.equal(claim(plan.job, plan.lifecycle, 'w2', t0 + 4).claimed, false);
+  assert.throws(() => planCancel(plan.lifecycle, { nowMs: t0 + 4 }));
+  assert.equal(planRequest(plan.lifecycle, { requestId: 'req_00000009', nowMs: t0 + 4 }).write, null);
+});
+
+test('B2-12: lifecycle tidak cocok (bukan processing / requestId lain) ditolak', () => {
+  const first = claim(null, requested, 'w1', t0);
+  const atDone = planCheckpoint(first.job, first.lease, { stage: 'done', nowMs: t0 + 1 });
+  rejects(() => planComplete(atDone.job, { ...first.lifecycle, requestId: 'req_lain_0001' }, atDone.lease,
+    { nowMs: t0 + 2 }), 'lifecycle-mismatch');
+  rejects(() => planComplete(atDone.job, { ...first.lifecycle, state: States.failed }, atDone.lease,
+    { nowMs: t0 + 2 }), 'lifecycle-mismatch');
 });

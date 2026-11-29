@@ -208,3 +208,50 @@ export function failedLifecycle(lifecycle, nowMs) {
     version: (lifecycle.version ?? 0) + 1,
   };
 }
+
+/**
+ * B2-12: finalisasi setelah semua tahap (`done`). Lifecycle menjadi tombstone
+ * `completed` dengan field minimum (tanpa data pribadi) dan job ditutup dalam
+ * transaction yang sama. Tidak menulis TTL/kedaluwarsa: durasi retensi
+ * tombstone belum diputuskan (TOMBSTONE_RETENTION, OPEN → C12).
+ *
+ * @returns {{completed: false, reason: 'already-completed'} |
+ *   {completed: true, job: object, lifecycle: object}}
+ */
+export function planComplete(job, lifecycle, lease, { nowMs }) {
+  if (job?.status === JobStatus.done && lifecycle?.state === States.completed
+    && lifecycle.requestId === job.requestId) {
+    return { completed: false, reason: 'already-completed' };
+  }
+  assertLease(job, lease, nowMs);
+  if (job.stage !== 'done') throw new DeletionError('failed-precondition', 'stage-not-done');
+  if (lifecycle?.state !== States.processing || lifecycle.requestId !== job.requestId) {
+    throw new DeletionError('failed-precondition', 'lifecycle-mismatch');
+  }
+  return {
+    completed: true,
+    job: {
+      ...job,
+      status: JobStatus.done,
+      cursor: null,
+      leaseOwner: null,
+      leaseExpiresAtMs: 0,
+      nextAttemptAtMs: 0,
+      lastError: null,
+      recoveryOwner: null,
+      completedAtMs: nowMs,
+      version: job.version + 1,
+      updatedAtMs: nowMs,
+    },
+    // Whitelist: hanya field yang dibutuhkan pengaman anti-rekreasi dan status.
+    lifecycle: {
+      state: States.completed,
+      previousState: States.processing,
+      requestId: lifecycle.requestId,
+      requestedAtMs: lifecycle.requestedAtMs ?? null,
+      completedAtMs: nowMs,
+      updatedAtMs: nowMs,
+      version: (lifecycle.version ?? 0) + 1,
+    },
+  };
+}
