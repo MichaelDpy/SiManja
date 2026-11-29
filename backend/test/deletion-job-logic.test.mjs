@@ -1,0 +1,106 @@
+// B2-08: aturan murni job penghapusan (tanpa emulator).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DeletionError, States, planCancel } from '../functions/src/deletion.js';
+import {
+  BACKOFF_CAP_MS, JobStatus, LEASE_MS, MAX_ATTEMPTS, STAGES,
+  backoffMs, failedLifecycle, planCheckpoint, planClaim, planFailure,
+} from '../functions/src/deletion-job.js';
+
+const t0 = Date.UTC(2026, 10, 29, 3);
+const requested = { state: States.requested, previousState: States.none, requestId: 'req_00000001', version: 1 };
+const rejects = (fn, reason) => assert.throws(fn, (e) => e instanceof DeletionError && e.reason === reason);
+const claim = (job, lifecycle, workerId, nowMs) => planClaim(job, lifecycle, { uid: 'A', workerId, nowMs });
+
+test('inventory nyata berurutan', () => {
+  assert.deepEqual(STAGES, ['transactions', 'profile', 'auth', 'done']);
+});
+
+test('klaim requested membuat job, lease, dan lifecycle processing', () => {
+  const plan = claim(null, requested, 'w1', t0);
+  assert.equal(plan.claimed, true);
+  assert.equal(plan.job.status, JobStatus.leased);
+  assert.equal(plan.job.leaseOwner, 'w1');
+  assert.equal(plan.job.leaseExpiresAtMs, t0 + LEASE_MS);
+  assert.equal(plan.job.stage, 'transactions');
+  assert.deepEqual(plan.lease, { owner: 'w1', version: 1 });
+  assert.equal(plan.lifecycle.state, States.processing);
+  // Setelah processing, cancel tidak lagi mungkin (write tetap beku).
+  assert.throws(() => planCancel(plan.lifecycle, { nowMs: t0 }));
+});
+
+test('worker kedua tidak dapat mengklaim selama lease berlaku', () => {
+  const first = claim(null, requested, 'w1', t0);
+  const second = claim(first.job, first.lifecycle, 'w2', t0 + 1000);
+  assert.deepEqual(second, { claimed: false, reason: 'lease-held' });
+});
+
+test('lease kedaluwarsa (crash) dapat diambil alih; lease lama ditolak', () => {
+  const first = claim(null, requested, 'w1', t0);
+  const later = t0 + LEASE_MS + 1;
+  const second = claim(first.job, first.lifecycle, 'w2', later);
+  assert.equal(second.claimed, true);
+  assert.equal(second.lease.version, 2);
+  // Checkpoint worker lama setelah diambil alih tidak menimpa progres baru.
+  rejects(() => planCheckpoint(second.job, first.lease, { stage: 'profile', nowMs: later }), 'lease-lost');
+});
+
+test('checkpoint memajukan cursor/tahap dan menaikkan versi', () => {
+  const { job, lease } = claim(null, requested, 'w1', t0);
+  const a = planCheckpoint(job, lease, { stage: 'transactions', cursor: 'tx_100', nowMs: t0 + 10 });
+  assert.equal(a.job.cursor, 'tx_100');
+  assert.equal(a.lease.version, job.version + 1);
+  rejects(() => planCheckpoint(a.job, lease, { stage: 'transactions', nowMs: t0 + 20 }), 'lease-lost');
+  const b = planCheckpoint(a.job, a.lease, { stage: 'profile', nowMs: t0 + 30 });
+  assert.equal(b.job.stage, 'profile');
+  assert.equal(b.job.cursor, null);
+  rejects(() => planCheckpoint(b.job, b.lease, { stage: 'transactions', nowMs: t0 + 40 }), 'invalid-stage');
+  rejects(() => planCheckpoint(b.job, b.lease, { stage: 'profile', nowMs: b.job.leaseExpiresAtMs }), 'lease-expired');
+});
+
+test('kegagalan melepas lease dengan backoff bertambah lalu berhenti di batas', () => {
+  let { job, lease, lifecycle } = claim(null, requested, 'w1', t0);
+  let now = t0;
+  for (let attempt = 1; attempt < MAX_ATTEMPTS; attempt++) {
+    const fail = planFailure(job, lease, { reason: 'transient', nowMs: now });
+    assert.equal(fail.exhausted, false);
+    assert.equal(fail.job.status, JobStatus.pending);
+    assert.equal(fail.job.nextAttemptAtMs, now + backoffMs(attempt));
+    assert.deepEqual(claim(fail.job, lifecycle, 'w1', now + 1), { claimed: false, reason: 'backoff' });
+    now = fail.job.nextAttemptAtMs;
+    ({ job, lease } = claim(fail.job, lifecycle, 'w1', now));
+  }
+  const last = planFailure(job, lease, { reason: 'transient', nowMs: now });
+  assert.equal(last.exhausted, true);
+  assert.equal(last.job.status, JobStatus.failed);
+  assert.equal(last.job.recoveryOwner, 'operations');
+  assert.equal(failedLifecycle(lifecycle, now).state, States.failed);
+  assert.deepEqual(claim(last.job, lifecycle, 'w2', now + 1), { claimed: false, reason: 'job-failed' });
+  assert.ok(backoffMs(20) <= BACKOFF_CAP_MS);
+});
+
+test('melewati deadline: tidak diklaim lagi dan kegagalan langsung habis', () => {
+  const { job, lease, lifecycle } = claim(null, requested, 'w1', t0);
+  const late = job.deadlineAtMs + 1;
+  const fail = planFailure({ ...job, leaseExpiresAtMs: late + LEASE_MS }, lease, { reason: 'x', nowMs: late });
+  assert.equal(fail.exhausted, true);
+  const pending = { ...job, status: JobStatus.pending, leaseExpiresAtMs: 0 };
+  assert.deepEqual(claim(pending, lifecycle, 'w2', late), { claimed: false, reason: 'deadline-exceeded' });
+});
+
+test('lifecycle selain requested/processing tidak diklaim', () => {
+  for (const state of [States.cancelled, States.completed, States.failed]) {
+    assert.equal(claim(null, { ...requested, state }, 'w1', t0).claimed, false, state);
+  }
+  assert.equal(claim(null, null, 'w1', t0).claimed, false);
+});
+
+test('permintaan ulang setelah failed membuat job baru dari awal', () => {
+  const failedJob = { ...claim(null, requested, 'w1', t0).job, status: JobStatus.failed };
+  const retry = { ...requested, requestId: 'req_00000002', previousState: States.failed };
+  const plan = claim(failedJob, retry, 'w1', t0 + 5);
+  assert.equal(plan.claimed, true);
+  assert.equal(plan.job.requestId, 'req_00000002');
+  assert.equal(plan.job.attempts, 0);
+  assert.equal(plan.job.stage, 'transactions');
+});
