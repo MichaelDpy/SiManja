@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DeletionError, States, planCancel } from '../functions/src/deletion.js';
 import {
   BACKOFF_CAP_MS, JobStatus, LEASE_MS, MAX_ATTEMPTS, STAGES,
-  backoffMs, failedLifecycle, planCheckpoint, planClaim, planFailure,
+  backoffMs, failedLifecycle, planCheckpoint, planClaim, planFailure, planRelease,
 } from '../functions/src/deletion-job.js';
 
 const t0 = Date.UTC(2026, 10, 29, 3);
@@ -103,4 +103,18 @@ test('permintaan ulang setelah failed membuat job baru dari awal', () => {
   assert.equal(plan.job.requestId, 'req_00000002');
   assert.equal(plan.job.attempts, 0);
   assert.equal(plan.job.stage, 'transactions');
+});
+
+test('B2-09: release karena batas invocation tanpa attempt; dapat diklaim lagi dari cursor', () => {
+  const first = claim(null, requested, 'w1', t0);
+  const saved = planCheckpoint(first.job, first.lease, { stage: 'transactions', cursor: 'tx_009', nowMs: t0 + 1 });
+  const released = planRelease(saved.job, saved.lease, { nowMs: t0 + 2 }).job;
+  assert.equal(released.status, JobStatus.pending);
+  assert.equal(released.attempts, 0);
+  assert.equal(released.leaseOwner, null);
+  assert.equal(released.cursor, 'tx_009');
+  rejects(() => planRelease(released, saved.lease, { nowMs: t0 + 3 }), 'lease-lost');
+  const again = claim(released, first.lifecycle, 'w2', t0 + 3);
+  assert.equal(again.claimed, true);
+  assert.equal(again.job.cursor, 'tx_009');
 });

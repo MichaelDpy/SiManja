@@ -3,7 +3,7 @@
 // dapat memegang lease bersamaan dan checkpoint basi ditolak.
 import { LIFECYCLE_COLLECTION } from './deletion.js';
 import {
-  JOB_COLLECTION, failedLifecycle, planCheckpoint, planClaim, planFailure,
+  JOB_COLLECTION, failedLifecycle, planCheckpoint, planClaim, planFailure, planRelease,
 } from './deletion-job.js';
 
 const refs = (db, uid) => ({
@@ -34,6 +34,16 @@ export async function checkpointJob(db, uid, lease, { stage, cursor, nowMs = Dat
   const r = refs(db, uid);
   return db.runTransaction(async (tx) => {
     const plan = planCheckpoint(data(await tx.get(r.job)), lease, { stage, cursor, nowMs, leaseMs });
+    tx.set(r.job, plan.job);
+    return plan;
+  });
+}
+
+/** Melepas lease saat batas invocation tercapai (bukan kegagalan). */
+export async function releaseJob(db, uid, lease, { nowMs = Date.now() } = {}) {
+  const r = refs(db, uid);
+  return db.runTransaction(async (tx) => {
+    const plan = planRelease(data(await tx.get(r.job)), lease, { nowMs });
     tx.set(r.job, plan.job);
     return plan;
   });

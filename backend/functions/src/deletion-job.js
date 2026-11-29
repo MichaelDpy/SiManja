@@ -153,6 +153,26 @@ export function planCheckpoint(job, lease, { stage, cursor, nowMs, leaseMs = LEA
 }
 
 /**
+ * B2-09: worker berhenti karena batas waktu/jumlah per invocation, bukan
+ * gagal. Lease dilepas tanpa menambah attempt sehingga invocation berikutnya
+ * dapat mengklaim dan melanjutkan dari cursor terakhir (dibatasi deadline).
+ */
+export function planRelease(job, lease, { nowMs }) {
+  assertLease(job, lease, nowMs);
+  return {
+    job: {
+      ...job,
+      status: JobStatus.pending,
+      leaseOwner: null,
+      leaseExpiresAtMs: 0,
+      nextAttemptAtMs: nowMs,
+      version: job.version + 1,
+      updatedAtMs: nowMs,
+    },
+  };
+}
+
+/**
  * Kegagalan satu attempt. Melepas lease dengan backoff; setelah MAX_ATTEMPTS
  * atau melewati deadline, job dan lifecycle menjadi `failed` (tetap beku,
  * tidak dapat dibatalkan) dengan pemilik pemulihan `operations`.
