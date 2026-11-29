@@ -202,7 +202,12 @@ abstract interface class GoogleIdTokenSource {
 class NativeGoogleIdTokenSource implements GoogleIdTokenSource {
   NativeGoogleIdTokenSource(this.serverClientId);
   final String serverClientId;
-  Future<void>? _init;
+
+  /// `GoogleSignIn.initialize` hanya boleh sekali per proses; dipakai bersama
+  /// oleh login/reauth dan [disconnect].
+  static Future<void>? _sharedInit;
+  Future<void> _ensureInitialized() => _sharedInit ??= GoogleSignIn.instance
+      .initialize(serverClientId: serverClientId);
 
   @override
   bool get available =>
@@ -216,7 +221,7 @@ class NativeGoogleIdTokenSource implements GoogleIdTokenSource {
       throw FirebaseAuthException(code: AuthErrorCodes.googleUnavailable);
     }
     final signIn = GoogleSignIn.instance;
-    await (_init ??= signIn.initialize(serverClientId: serverClientId));
+    await _ensureInitialized();
     try {
       // Selalu tampilkan pemilih akun: hindari memakai akun Google terakhir
       // secara diam-diam saat berganti akun SIMANJA.
@@ -238,6 +243,16 @@ class NativeGoogleIdTokenSource implements GoogleIdTokenSource {
       }
       throw FirebaseAuthException(code: 'network-request-failed');
     }
+  }
+
+  /// B2-14: mencabut grant Google untuk aplikasi ini (Android native).
+  /// Melempar bila tidak tersedia/gagal; pemanggil melaporkannya jujur.
+  Future<void> disconnect() async {
+    if (!available) {
+      throw FirebaseAuthException(code: AuthErrorCodes.googleUnavailable);
+    }
+    await _ensureInitialized();
+    await GoogleSignIn.instance.disconnect();
   }
 }
 

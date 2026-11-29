@@ -352,6 +352,22 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                         'melalui penyedia metode masuk tersebut.',
                       ),
                     ),
+                  const Divider(height: 24),
+                  ListTile(
+                    key: const Key('security-delete-account'),
+                    leading: Icon(
+                      Icons.delete_forever_outlined,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: const Text('Hapus akun'),
+                    subtitle: const Text(
+                      'Hapus akun dan datanya secara permanen',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    enabled: !_busy,
+                    onTap: () =>
+                        Navigator.of(context).pushNamed('/account-deletion'),
+                  ),
                 ],
               ),
       ),

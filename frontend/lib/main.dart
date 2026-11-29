@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/theme.dart';
 import 'core/app_state.dart';
+import 'screens/account_deletion_page.dart';
 import 'screens/account_security_page.dart';
 import 'screens/bootstrap_page.dart';
 import 'screens/auth_form_page.dart';
@@ -100,6 +101,8 @@ class _SimanjaAppState extends State<SimanjaApp> {
       '/privacy' => const PrivacyPage(),
       // Data dari Auth; tanpa sesi halaman menampilkan ajakan masuk.
       '/account-security' => AccountSecurityPage(auth: widget.auth),
+      // B2-14: konfirmasi hapus akun; pintu Profil dipasang A1-19.
+      '/account-deletion' => AccountDeletionPage(auth: widget.auth),
       _ => const BootstrapPage(),
     };
     return MaterialPageRoute<void>(settings: settings, builder: (_) => page);

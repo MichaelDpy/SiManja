@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/firebase_bootstrap.dart';
 import 'auth_service.dart';
@@ -181,4 +182,36 @@ String accountDeletionErrorMessage(Object error) {
     };
   }
   return 'Permintaan hapus akun belum dapat diproses. Coba lagi nanti.';
+}
+
+/// Hasil pencabutan grant Google untuk SIMANJA (B2-14). Server tidak
+/// menyimpan token Google, jadi pencabutan hanya dapat dilakukan client.
+enum GoogleAccessResult { revoked, unavailable, failed }
+
+abstract interface class GoogleAccessRevoker {
+  Future<GoogleAccessResult> revoke();
+}
+
+/// Memakai `GoogleSignIn.disconnect` (Android native). Platform lain atau
+/// konfigurasi tanpa client ID → [GoogleAccessResult.unavailable].
+class NativeGoogleAccessRevoker implements GoogleAccessRevoker {
+  NativeGoogleAccessRevoker([NativeGoogleIdTokenSource? source])
+    : _source =
+          source ??
+          NativeGoogleIdTokenSource(
+            FirebaseBootstrap.config?.googleServerClientId ?? '',
+          );
+  final NativeGoogleIdTokenSource _source;
+
+  @override
+  Future<GoogleAccessResult> revoke() async {
+    if (!_source.available) return GoogleAccessResult.unavailable;
+    try {
+      await _source.disconnect();
+      return GoogleAccessResult.revoked;
+    } catch (error) {
+      debugPrint('Google disconnect gagal: ${error.runtimeType}');
+      return GoogleAccessResult.failed;
+    }
+  }
 }
