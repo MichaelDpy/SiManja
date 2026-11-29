@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_environment.dart';
+import 'app_diagnostics.dart';
 import 'firestore_cache_policy.dart';
 import 'session_artifacts.dart';
 
@@ -46,6 +47,18 @@ abstract final class FirebaseBootstrap {
   static String? get projectId => _config?.projectId;
 
   static Future<void> initialize() async {
+    try {
+      await _initialize();
+    } catch (error) {
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.bootstrap,
+      );
+      rethrow;
+    }
+  }
+
+  static Future<void> _initialize() async {
     // Validasi selalu lebih dulu: konfigurasi salah tidak boleh membuat app.
     final config = _config ?? FirebaseEnvironmentConfig.fromEnvironment();
     _config = config;
@@ -83,7 +96,11 @@ abstract final class FirebaseBootstrap {
     FirestoreCachePolicy.configure(firestore);
     try {
       await SessionExportStore.instance.prepare();
-    } catch (_) {
+    } catch (error) {
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.exportPreparation,
+      );
       // Finance/Auth can start; export retries preparation and fails safely.
     }
 

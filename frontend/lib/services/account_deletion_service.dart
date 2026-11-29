@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:flutter/foundation.dart';
 
 import '../core/firebase_bootstrap.dart';
+import '../core/app_diagnostics.dart';
 import 'auth_service.dart';
 
 /// Status siklus penghapusan akun dari layanan tepercaya (Cloud Functions).
@@ -137,6 +137,12 @@ class CloudAccountDeletionService implements AccountDeletionGateway {
     try {
       return DeletionStatus.fromMap(await _invoke(name, data));
     } on FirebaseFunctionsException catch (error) {
+      final operation = switch (name) {
+        'requestAccountDeletion' => DiagnosticOperation.deletionRequest,
+        'cancelAccountDeletion' => DiagnosticOperation.deletionCancel,
+        _ => DiagnosticOperation.deletionStatus,
+      };
+      AppDiagnostics.instance.recordError(error, operation: operation);
       final details = error.details;
       final reason = details is Map ? details['reason'] as String? : null;
       throw AccountDeletionException(error.code, reason);
@@ -210,7 +216,10 @@ class NativeGoogleAccessRevoker implements GoogleAccessRevoker {
       await _source.disconnect();
       return GoogleAccessResult.revoked;
     } catch (error) {
-      debugPrint('Google disconnect gagal: ${error.runtimeType}');
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.googleDisconnect,
+      );
       return GoogleAccessResult.failed;
     }
   }

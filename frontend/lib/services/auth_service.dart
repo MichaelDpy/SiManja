@@ -1,5 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
+import '../core/app_diagnostics.dart';
+
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../core/firebase_bootstrap.dart';
@@ -300,17 +303,23 @@ class AuthService implements AuthGateway {
 
   @override
   Future<void> signIn(String email, String password) async {
-    await _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
+    await _diagnose(
+      DiagnosticOperation.signIn,
+      () => _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      ),
     );
   }
 
   @override
   Future<void> signUp(String email, String password) async {
-    await _auth.createUserWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
+    await _diagnose(
+      DiagnosticOperation.signUp,
+      () => _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      ),
     );
   }
 
@@ -323,12 +332,35 @@ class AuthService implements AuthGateway {
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (error) {
       if (error.code == 'user-not-found') return;
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.resetPassword,
+      );
+      rethrow;
+    } catch (error) {
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.resetPassword,
+      );
       rethrow;
     }
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() =>
+      _diagnose(DiagnosticOperation.signOut, _auth.signOut);
+
+  Future<T> _diagnose<T>(
+    DiagnosticOperation operation,
+    Future<T> Function() action,
+  ) async {
+    try {
+      return await action();
+    } catch (error) {
+      AppDiagnostics.instance.recordError(error, operation: operation);
+      rethrow;
+    }
+  }
 
   @override
   Future<PasswordCheck> checkPassword(String password) async {
@@ -353,7 +385,11 @@ class AuthService implements AuthGateway {
         if (status.meetsSymbolsRequirement == false)
           'Memuat simbol, misalnya ! @ # \$',
       ], fromServerPolicy: true);
-    } catch (_) {
+    } catch (error) {
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.passwordPolicy,
+      );
       // Offline/kebijakan tidak terjangkau: pakai batas minimum Firebase,
       // server tetap menolak password yang tidak memenuhi kebijakan.
       return PasswordCheck(local, fromServerPolicy: false);
@@ -451,14 +487,17 @@ class AuthService implements AuthGateway {
   }
 
   @override
-  Future<void> signInWithGoogle() => _guardCancel(() async {
-    _requireGoogle();
-    if (kIsWeb) {
-      await _auth.signInWithPopup(_webProvider);
-    } else {
-      await _auth.signInWithCredential(await _nativeGoogleCredential());
-    }
-  });
+  Future<void> signInWithGoogle() => _diagnose(
+    DiagnosticOperation.signIn,
+    () => _guardCancel(() async {
+      _requireGoogle();
+      if (kIsWeb) {
+        await _auth.signInWithPopup(_webProvider);
+      } else {
+        await _auth.signInWithCredential(await _nativeGoogleCredential());
+      }
+    }),
+  );
 
   @override
   Future<ReauthGrant> reauthenticateWithGoogle(SensitiveOperation operation) =>
@@ -618,6 +657,10 @@ String? validateNewPassword(String? input) {
 /// mentah karena bisa memuat detail kredensial.
 String authErrorMessage(Object error) {
   if (error is FirebaseAuthException) {
+    if (diagnosticErrorCode(error) == 'configuration-not-found') {
+      return 'Pendaftaran/masuk belum tersedia. Pengelola perlu mengaktifkan '
+          'Authentication dan Email/Password pada project Firebase aplikasi.';
+    }
     // Satu-satunya pesan yang diteruskan: alasan buatan aplikasi sendiri.
     if (error.code == AuthErrorCodes.unlinkLockout) {
       return error.message ?? 'Metode masuk tidak dapat dilepas.';
@@ -653,6 +696,9 @@ String authErrorMessage(Object error) {
         'Akun dinonaktifkan. Hubungi pengelola aplikasi untuk bantuan.',
       'operation-not-allowed' =>
         'Metode masuk ini belum diaktifkan pada project Firebase.',
+      'invalid-api-key' || 'app-not-authorized' =>
+        'Konfigurasi aplikasi belum cocok dengan Firebase. '
+            'Hubungi pengelola aplikasi.',
       'requires-recent-login' =>
         'Demi keamanan, masukkan ulang password Anda untuk melanjutkan.',
       'user-token-expired' ||

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
 import 'app_state.dart';
+import 'app_diagnostics.dart';
 
 /// Memeriksa sesi Auth tanpa bergantung pada Navigator atau widget.
 class SessionController extends ChangeNotifier {
@@ -35,11 +36,12 @@ class SessionController extends ChangeNotifier {
     try {
       _subscription = auth.authStateChanges.listen(
         (next) => scheduleMicrotask(() => _receive(generation, next)),
-        onError: (Object _) => scheduleMicrotask(() => _failed(generation)),
+        onError: (Object error) =>
+            scheduleMicrotask(() => _failed(generation, error)),
         onDone: () => scheduleMicrotask(() => _failed(generation)),
       );
-    } catch (_) {
-      scheduleMicrotask(() => _failed(generation));
+    } catch (error) {
+      scheduleMicrotask(() => _failed(generation, error));
     }
   }
 
@@ -61,12 +63,17 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _failed(int generation) {
+  void _failed(int generation, [Object? cause]) {
     if (!_isCurrent(generation)) return;
     user = null;
     checking = false;
     error = 'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.';
     state.clearSession();
+    AppDiagnostics.instance.recordError(
+      cause ?? StateError('Auth stream ended'),
+      operation: DiagnosticOperation.authStream,
+      source: DiagnosticSource.auth,
+    );
     notifyListeners();
   }
 

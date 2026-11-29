@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/theme.dart';
 import 'core/app_state.dart';
+import 'core/diagnostic_hooks.dart';
 import 'screens/account_deletion_page.dart';
 import 'screens/account_security_page.dart';
 import 'screens/bootstrap_page.dart';
@@ -22,6 +23,7 @@ import 'screens/privacy_page.dart';
 /// Sesi aktif menuju Home; pengguna tanpa sesi melewati Intro dan Login.
 void main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  DiagnosticHooks.install();
   FlutterNativeSplash.preserve(widgetsBinding: binding);
 
   await initializeDateFormatting('id_ID', null);

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'finance_summary.dart';
+import 'app_diagnostics.dart';
 import 'mock_data.dart';
 import 'transaction_report.dart';
 import 'session_artifacts.dart';
@@ -231,6 +232,10 @@ class AppState extends ChangeNotifier {
       _startTransactionsIfNeeded();
     } catch (error) {
       if (active()) {
+        AppDiagnostics.instance.recordError(
+          error,
+          operation: DiagnosticOperation.profileLoad,
+        );
         profileError = error is FormatException || error is ArgumentError
             ? 'Data profil tidak valid. Periksa data akun sebelum mencoba lagi.'
             : SyncFailure.from(error).loadMessage;
@@ -305,7 +310,13 @@ class AppState extends ChangeNotifier {
       rethrow;
     } catch (error) {
       final failure = SyncFailure.from(error);
-      if (active()) profileWriteFailure = failure;
+      if (active()) {
+        AppDiagnostics.instance.recordError(
+          error,
+          operation: DiagnosticOperation.profileSave,
+        );
+        profileWriteFailure = failure;
+      }
       throw failure;
     } finally {
       if (active()) {
@@ -323,6 +334,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearUserData() {
+    AppDiagnostics.instance.clear();
     _lastLocalFileCleanup = _exportLease.retire();
     _exportLease = SessionExportStore.instance.newLease();
     _dataAccessSuspended = false;
@@ -520,7 +532,13 @@ class AppState extends ChangeNotifier {
       rethrow;
     } catch (error) {
       final failure = SyncFailure.from(error);
-      if (active()) transactionWriteFailure = failure;
+      if (active()) {
+        AppDiagnostics.instance.recordError(
+          error,
+          operation: DiagnosticOperation.transactionWrite,
+        );
+        transactionWriteFailure = failure;
+      }
       throw failure;
     } finally {
       if (active()) {
@@ -556,6 +574,10 @@ class AppState extends ChangeNotifier {
         revision == _sessionRevision && generation == _transactionGeneration;
     void failed(Object error) {
       if (!active()) return;
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.transactionWatch,
+      );
       transactionsLoading = false;
       transactionsError = error is FormatException || error is ArgumentError
           ? 'Ada data transaksi tidak valid. Periksa data akun sebelum mencoba lagi.'

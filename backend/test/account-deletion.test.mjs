@@ -58,6 +58,7 @@ async function signedIn() {
 const rid = () => `req_${randomUUID().replaceAll('-', '')}`;
 const fails = (promise, code, reason) => assert.rejects(promise, (error) => {
   assert.equal(error.code, `functions/${code}`);
+  assert.match(error.details?.correlationId, /^diag_[a-f0-9]{32}$/);
   if (reason) assert.equal(error.details?.reason, reason);
   return true;
 });

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'rupiah.dart';
+import 'app_diagnostics.dart';
 import 'session_artifacts.dart';
 import '../models/transaction_model.dart';
 
@@ -84,8 +85,12 @@ abstract final class CsvExporter {
         ShareResultStatus.dismissed => const CsvExportResult.cancelled(),
         ShareResultStatus.unavailable => const CsvExportResult.unavailable(),
       };
-    } catch (_) {
+    } catch (error) {
       if (!current()) return const CsvExportResult.stale();
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.csvExport,
+      );
       return const CsvExportResult.failure(
         'Berkas CSV belum dapat dibagikan. Coba lagi.',
       );

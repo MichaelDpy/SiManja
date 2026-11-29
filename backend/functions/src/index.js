@@ -14,6 +14,7 @@ import {
   planCancel, planRequest, toStatus, validateRequestId,
 } from './deletion.js';
 import { sweepDeletionJobs } from './deletion-pipeline.js';
+import { createObservability, instrumentCallable } from './observability.js';
 
 // Region harus sama dengan client (lib/services/account_deletion_service.dart).
 // Default Firebase dipakai sampai region R00 diputuskan.
@@ -22,25 +23,28 @@ setGlobalOptions({ region: REGION, maxInstances: 5 });
 
 initializeApp();
 const db = getFirestore();
+const telemetry = createObservability({
+  emit: (severity, event) => logger[severity]('simanja.diagnostic', event),
+});
 
 function lifecycleRef(uid) {
   return db.collection(LIFECYCLE_COLLECTION).doc(uid);
 }
 
 /** Petakan error domain ke HttpsError tanpa membocorkan detail internal. */
-function wrap(handler) {
-  return async (request) => {
-    try {
-      return await handler(request);
-    } catch (error) {
+function wrap(operation, handler) {
+  return instrumentCallable(operation, handler, {
+    telemetry,
+    mapError(error, correlationId) {
       if (error instanceof DeletionError) {
-        throw new HttpsError(error.code, error.message, { reason: error.reason });
+        return new HttpsError(error.code, error.message, { reason: error.reason, correlationId });
       }
-      if (error instanceof HttpsError) throw error;
-      logger.error('account deletion handler failed', { name: error?.name });
-      throw new HttpsError('internal', 'Permintaan belum dapat diproses.');
-    }
-  };
+      if (error instanceof HttpsError) {
+        return new HttpsError(error.code, error.message, { ...error.details, correlationId });
+      }
+      return new HttpsError('internal', 'Permintaan belum dapat diproses.', { correlationId });
+    },
+  });
 }
 
 /** Akun Auth harus masih ada dan aktif; Admin SDK melewati rules. */
@@ -65,13 +69,13 @@ const callableOptions = {
   enforceAppCheck: false,
 };
 
-export const getAccountDeletionStatus = onCall(callableOptions, wrap(async (request) => {
+export const getAccountDeletionStatus = onCall(callableOptions, wrap('getAccountDeletionStatus', async (request) => {
   const uid = callerUid(request.auth);
   const snapshot = await lifecycleRef(uid).get();
   return toStatus(snapshot.exists ? snapshot.data() : null);
 }));
 
-export const requestAccountDeletion = onCall(callableOptions, wrap(async (request) => {
+export const requestAccountDeletion = onCall(callableOptions, wrap('requestAccountDeletion', async (request, diagnostic) => {
   const uid = callerUid(request.auth);
   assertRecentAuth(request.auth.token?.auth_time, Date.now());
   const requestId = validateRequestId(request.data?.requestId);
@@ -87,11 +91,11 @@ export const requestAccountDeletion = onCall(callableOptions, wrap(async (reques
     if (plan.write) tx.set(ref, plan.write);
     return { created: plan.write !== null, doc: plan.doc };
   });
-  if (result.created) logger.info('account deletion requested', { uid });
+  if (result.created) diagnostic.accepted();
   return { ...toStatus(result.doc), created: result.created };
 }));
 
-export const cancelAccountDeletion = onCall(callableOptions, wrap(async (request) => {
+export const cancelAccountDeletion = onCall(callableOptions, wrap('cancelAccountDeletion', async (request) => {
   const uid = callerUid(request.auth);
   const result = await db.runTransaction(async (tx) => {
     const ref = lifecycleRef(uid);
@@ -114,10 +118,15 @@ export const sweepAccountDeletions = onSchedule({
   maxInstances: 1,
   retryCount: 0,
 }, async () => {
-  const results = await sweepDeletionJobs(db, getAuth(), {
-    onError: (uid, error) => logger.error('account deletion sweep failed', { uid, name: error?.name, code: error?.code }),
-  });
-  for (const { uid, outcome, stage, reason } of results) {
-    logger.info('account deletion sweep', { uid, outcome, stage: stage ?? null, reason: reason ?? null });
+  const diagnostic = telemetry.begin('sweepAccountDeletions');
+  try {
+    const results = await sweepDeletionJobs(db, getAuth(), {
+      onError: (_uid, error) => diagnostic.error(error),
+    });
+    for (const result of results) diagnostic.result(result);
+  } catch (error) {
+    diagnostic.error(error);
+    // Avoid the Functions runtime logging a raw exception after this boundary.
+    throw new Error(`SIMANJA deletion sweep failed; reference: ${diagnostic.correlationId}`);
   }
 });

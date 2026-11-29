@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../services/account_deletion_service.dart';
 import '../services/auth_service.dart';
 import 'app_state.dart';
+import 'app_diagnostics.dart';
 import 'session_controller.dart';
 
 /// Sinyal dari halaman hapus akun (B2-14) bahwa status server baru saja
@@ -181,7 +182,10 @@ class DeletionStatusController extends ChangeNotifier {
     try {
       await action();
     } catch (error) {
-      debugPrint('Simpanan status hapus akun gagal: ${error.runtimeType}');
+      AppDiagnostics.instance.recordError(
+        error,
+        operation: DiagnosticOperation.deletionPersistence,
+      );
     }
   }
 
