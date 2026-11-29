@@ -4,8 +4,9 @@
 // belum ada pemicu terdaftar.
 import { FieldPath } from 'firebase-admin/firestore';
 import { DeletionError } from './deletion.js';
-import { JOB_COLLECTION, LEASE_MS, STAGES, assertLease } from './deletion-job.js';
-import { checkpointJob, recordFailure, releaseJob } from './deletion-job-store.js';
+import { LEASE_MS, STAGES } from './deletion-job.js';
+import { checkpointJob, releaseJob } from './deletion-job-store.js';
+import { readStageJob, stageFailure } from './deletion-stage.js';
 
 const STAGE = 'transactions';
 const NEXT_STAGE = STAGES[STAGES.indexOf(STAGE) + 1];
@@ -16,8 +17,6 @@ export const MAX_PAGE_SIZE = 500;
 export const MAX_PAGES_PER_RUN = 25;
 /** Jauh di bawah LEASE_MS: setiap checkpoint memperpanjang lease. */
 export const TIME_BUDGET_MS = 60 * 1000;
-
-const LEASE_REASONS = new Set(['lease-lost', 'lease-expired']);
 
 /**
  * Menjalankan satu invocation tahap transaksi untuk [uid] dengan [lease] dari
@@ -55,15 +54,11 @@ export async function cleanTransactions(db, uid, lease, {
   let current = lease;
 
   try {
-    const job = (await db.collection(JOB_COLLECTION).doc(uid).get()).data();
-    assertLease(job, current, clock());
-    if (job.uid !== uid) throw new DeletionError('failed-precondition', 'job-uid-mismatch');
-    const stageIndex = STAGES.indexOf(job.stage);
-    if (stageIndex > STAGES.indexOf(STAGE)) {
+    const { position, job } = await readStageJob(db, uid, current, STAGE, clock());
+    if (position === 'ahead') {
       // Event duplikat setelah tahap ini selesai: tidak ada yang dihapus ulang.
       return { outcome: 'stage-complete', lease: current, ...progress };
     }
-    if (stageIndex < 0) throw new DeletionError('failed-precondition', 'invalid-stage');
 
     const collection = db.collection('users').doc(uid).collection('transactions');
     let cursor = job.cursor ?? null;
@@ -111,19 +106,6 @@ export async function cleanTransactions(db, uid, lease, {
       current = saved.lease;
     }
   } catch (error) {
-    if (LEASE_REASONS.has(error?.reason)) {
-      // Worker lain memegang job; jangan mencatat kegagalan atas nama mereka.
-      return { outcome: 'lease-lost', reason: error.reason, ...progress };
-    }
-    const reason = error?.reason ?? error?.code ?? 'unknown';
-    try {
-      const failure = await recordFailure(db, uid, current, { reason: String(reason), nowMs: clock() });
-      return { outcome: 'failed', reason: String(reason), exhausted: failure.exhausted, ...progress };
-    } catch (recordError) {
-      if (LEASE_REASONS.has(recordError?.reason)) {
-        return { outcome: 'lease-lost', reason: recordError.reason, ...progress };
-      }
-      throw recordError;
-    }
+    return stageFailure(db, uid, current, error, clock(), progress);
   }
 }
