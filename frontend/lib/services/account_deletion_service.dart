@@ -70,9 +70,10 @@ class DeletionStatus {
 /// Kegagalan permintaan hapus akun dengan [reason] stabil dari server
 /// (mis. `requires-recent-login`, `deletion-not-cancellable`).
 class AccountDeletionException implements Exception {
-  const AccountDeletionException(this.code, [this.reason]);
+  const AccountDeletionException(this.code, [this.reason, this.retryAfter]);
   final String code;
   final String? reason;
+  final Duration? retryAfter;
 
   bool get requiresRecentLogin => reason == 'requires-recent-login';
 
@@ -144,8 +145,16 @@ class CloudAccountDeletionService implements AccountDeletionGateway {
       };
       AppDiagnostics.instance.recordError(error, operation: operation);
       final details = error.details;
-      final reason = details is Map ? details['reason'] as String? : null;
-      throw AccountDeletionException(error.code, reason);
+      final reason = details is Map ? details['reason'] : null;
+      final retryMs = details is Map ? details['retryAfterMs'] : null;
+      final retryAfter = retryMs is int && retryMs > 0 && retryMs <= 600000
+          ? Duration(milliseconds: retryMs)
+          : null;
+      throw AccountDeletionException(
+        error.code,
+        reason is String ? reason : null,
+        retryAfter,
+      );
     }
   }
 
@@ -174,7 +183,23 @@ class CloudAccountDeletionService implements AccountDeletionGateway {
 /// Pesan Indonesia untuk kegagalan permintaan hapus akun.
 String accountDeletionErrorMessage(Object error) {
   if (error is AccountDeletionException) {
+    if (error.code == 'resource-exhausted' ||
+        error.reason == 'usage-rate-limit') {
+      final delay = error.retryAfter;
+      return delay == null
+          ? 'Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.'
+          : 'Terlalu banyak permintaan. Coba lagi dalam '
+                '${(delay.inMilliseconds / 1000).ceil()} detik.';
+    }
     return switch (error.reason ?? error.code) {
+      'usage-disabled' => 'Permintaan hapus akun sedang dijeda. Status dan pembatalan tetap tersedia.',
+      'usage-store-unavailable' ||
+      'usage-config-invalid' ||
+      'usage-state-invalid' ||
+      'usage-clock-invalid' =>
+        'Layanan sementara belum tersedia. Tunggu sebentar lalu coba lagi.',
+      'invalid-payload' =>
+        'Permintaan tidak valid. Muat ulang aplikasi lalu coba lagi.',
       'requires-recent-login' =>
         'Demi keamanan, verifikasi ulang akun Anda lalu coba lagi.',
       'deletion-not-cancellable' =>

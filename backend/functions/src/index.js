@@ -15,11 +15,13 @@ import {
 } from './deletion.js';
 import { sweepDeletionJobs } from './deletion-pipeline.js';
 import { createObservability, instrumentCallable } from './observability.js';
+import { UsageError, CALLABLE_RUNTIME_LIMITS, deletionWorkerEnabled } from './usage-limits.js';
+import { enforceUsage } from './usage-quota.js';
 
 // Region harus sama dengan client (lib/services/account_deletion_service.dart).
 // Default Firebase dipakai sampai region R00 diputuskan.
 export const REGION = 'us-central1';
-setGlobalOptions({ region: REGION, maxInstances: 5 });
+setGlobalOptions({ region: REGION });
 
 initializeApp();
 const db = getFirestore();
@@ -33,9 +35,18 @@ function lifecycleRef(uid) {
 
 /** Petakan error domain ke HttpsError tanpa membocorkan detail internal. */
 function wrap(operation, handler) {
-  return instrumentCallable(operation, handler, {
+  return instrumentCallable(operation, async (request, diagnostic) => {
+    await enforceUsage(db, request, operation);
+    return handler(request, diagnostic);
+  }, {
     telemetry,
     mapError(error, correlationId) {
+      if (error instanceof UsageError) {
+        return new HttpsError(error.code, 'Layanan sementara dibatasi.', {
+          reason: error.reason, correlationId,
+          ...(error.retryAfterMs == null ? {} : { retryAfterMs: error.retryAfterMs }),
+        });
+      }
       if (error instanceof DeletionError) {
         return new HttpsError(error.code, error.message, { reason: error.reason, correlationId });
       }
@@ -64,6 +75,7 @@ async function assertActiveAccount(uid) {
 }
 
 const callableOptions = {
+  ...CALLABLE_RUNTIME_LIMITS,
   // App Check dipasang di B16; sampai saat itu otorisasi bergantung pada
   // token Auth + recent login yang diperiksa di bawah.
   enforceAppCheck: false,
@@ -115,11 +127,17 @@ export const cancelAccountDeletion = onCall(callableOptions, wrap('cancelAccount
 export const sweepAccountDeletions = onSchedule({
   schedule: 'every 10 minutes',
   timeoutSeconds: 540,
+  minInstances: 0,
   maxInstances: 1,
+  concurrency: 1,
   retryCount: 0,
 }, async () => {
   const diagnostic = telemetry.begin('sweepAccountDeletions');
   try {
+    if (!deletionWorkerEnabled()) {
+      diagnostic.result({ outcome: 'skipped', reason: 'usage-disabled' });
+      return;
+    }
     const results = await sweepDeletionJobs(db, getAuth(), {
       onError: (_uid, error) => diagnostic.error(error),
     });

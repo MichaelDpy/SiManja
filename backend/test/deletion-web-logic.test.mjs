@@ -7,6 +7,17 @@ import {
   allowedActions, createDeletionFlow, describeStatus, errorMessage, newRequestId,
 } from '../hosting/account-deletion/deletion-web.js';
 
+test('C11: hosted account flow has safe quota/kill-switch messages', () => {
+  assert.match(errorMessage({code:'functions/resource-exhausted',message:'private token',
+    details:{reason:'usage-rate-limit',retryAfterMs:1201}}), /2 detik/);
+  for(const retryAfterMs of [-1,Infinity,600001,'private-token']) {
+    const message=errorMessage({code:'functions/resource-exhausted',details:{reason:'usage-rate-limit',retryAfterMs}});
+    assert.match(message,/Terlalu banyak permintaan/);
+    assert.doesNotMatch(message,/private|Infinity/);
+  }
+  assert.match(errorMessage({code:'functions/unavailable',details:{reason:'usage-disabled'}}),/Status dan pembatalan tetap tersedia/);
+});
+
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 function fakeApi({ uid = 'A' } = {}) {

@@ -110,10 +110,13 @@ test('B2-17: token basi (login > 5 menit) ditolak requires-recent-login, tanpa m
   assert.deepEqual((await call('getAccountDeletionStatus', { token })).json.result, { state: 'none' });
 });
 
-test('B2-17: replay permintaan (requestId sama/berbeda) tidak membuat proses kedua; uid payload diabaikan', async () => {
+test('C11: replay tidak membuat proses kedua; field uid tambahan ditolak', async () => {
   const a = await signUp();
   const b = await signUp();
-  const first = await call('requestAccountDeletion', { token: a.token, body: { data: { requestId: rid(), uid: b.uid } } });
+  const invalid = await call('requestAccountDeletion', { token: a.token, body: { data: { requestId: rid(), uid: b.uid } } });
+  assertSafeError(invalid, 'INVALID_ARGUMENT');
+  assert.equal(invalid.json.error.details?.reason, 'invalid-payload');
+  const first = await call('requestAccountDeletion', { token: a.token, body: { data: { requestId: rid() } } });
   assert.equal(first.status, 200);
   assert.equal(first.json.result.created, true);
   const replays = await Promise.all([1, 2, 3].map(() =>

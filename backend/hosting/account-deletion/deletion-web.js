@@ -20,7 +20,22 @@ export function newRequestId(random = globalThis.crypto) {
 export function errorMessage(error) {
   const code = String(error?.code ?? '').replace(/^(auth|functions)\//, '');
   const reason = error?.details?.reason ?? error?.reason;
+  if (code === 'resource-exhausted' || reason === 'usage-rate-limit') {
+    const retryMs = error?.details?.retryAfterMs;
+    return Number.isSafeInteger(retryMs) && retryMs > 0 && retryMs <= 600_000
+      ? `Terlalu banyak permintaan. Coba lagi dalam ${Math.ceil(retryMs / 1000)} detik.`
+      : 'Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.';
+  }
   switch (reason ?? code) {
+    case 'usage-disabled':
+      return 'Permintaan hapus akun sedang dijeda. Status dan pembatalan tetap tersedia.';
+    case 'usage-store-unavailable':
+    case 'usage-state-invalid':
+    case 'usage-clock-invalid':
+    case 'usage-config-invalid':
+      return 'Layanan sementara belum tersedia. Tunggu sebentar lalu coba lagi.';
+    case 'invalid-payload':
+      return 'Permintaan tidak valid. Muat ulang halaman lalu coba lagi.';
     case 'requires-recent-login':
       return 'Demi keamanan, masuk ulang lalu kirim permintaan dalam 5 menit.';
     case 'deletion-not-cancellable':

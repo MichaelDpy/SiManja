@@ -13,6 +13,7 @@ const codes = new Set([
 const outcomes = new Set([
   'yielded', 'completed', 'failed', 'not-claimed', 'expired', 'error',
   'stage-complete', 'stage-not-reached', 'lease-lost', 'already-completed',
+  'skipped',
 ]);
 const stages = new Set(['transactions', 'profile', 'auth', 'done']);
 const reasons = new Set([
@@ -22,6 +23,9 @@ const reasons = new Set([
   'invalid-stage', 'invalid-worker', 'profile-remaining', 'auth-user-remaining',
   'lifecycle-mismatch', 'stage-not-done', 'backoff', 'lease-held',
   'deadline-exceeded', 'job-request-mismatch', 'already-completed',
+  'invalid-payload', 'invalid-operation', 'usage-disabled', 'usage-rate-limit',
+  'usage-config-invalid', 'usage-clock-invalid', 'usage-state-invalid',
+  'usage-store-unavailable',
 ]);
 
 const pick = (value, allowed, fallback = 'unknown') => allowed.has(value) ? value : fallback;
@@ -63,7 +67,8 @@ export function createObservability({ emit, enabled = () => process.env.SIMANJA_
             code = errorCode(error);
             reason = error?.reason == null ? 'none' : pick(error.reason, reasons);
           } catch { /* Even hostile getters must not replace the business error. */ }
-          const expected = !['unknown', 'internal', 'unavailable', 'data-loss', 'deadline-exceeded'].includes(code);
+          const expected = reason === 'usage-disabled' ||
+            !['unknown', 'internal', 'unavailable', 'data-loss', 'deadline-exceeded'].includes(code);
           write(expected ? 'warn' : 'error', 'failure', { code, reason });
         },
         accepted() { write('info', 'requestAccepted'); },

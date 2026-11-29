@@ -95,12 +95,13 @@ test('B10: permintaan ganda idempoten — satu proses, requestId pertama diperta
   assert.ok(parallel.every((r) => r.created === false && r.requestId === first));
 });
 
-test('B10: UID di payload diabaikan — tidak bisa meminta hapus akun orang lain', async () => {
+test('C11: field UID/target tambahan ditolak sebelum mengubah lifecycle', async () => {
   const a = await signedIn();
   const b = await signedIn();
-  await b.call('requestAccountDeletion', { requestId: rid(), uid: a.uid, targetUid: a.uid });
-  assert.deepEqual(await a.call('getAccountDeletionStatus', { uid: b.uid }), { state: 'none' });
-  assert.equal((await b.call('getAccountDeletionStatus', {})).state, 'requested');
+  await fails(b.call('requestAccountDeletion', { requestId: rid(), uid: a.uid, targetUid: a.uid }), 'invalid-argument', 'invalid-payload');
+  await fails(a.call('getAccountDeletionStatus', { uid: b.uid }), 'invalid-argument', 'invalid-payload');
+  assert.deepEqual(await a.call('getAccountDeletionStatus', {}), { state: 'none' });
+  assert.equal((await b.call('getAccountDeletionStatus', {})).state, 'none');
 });
 
 test('B10: requestId tidak valid ditolak tanpa membuat permintaan', async () => {

@@ -147,4 +147,65 @@ void main() {
     expect(m('unavailable'), contains('koneksi'));
     expect(m('internal'), contains('belum dapat diproses'));
   });
+
+  test('C11: quota metadata has a safe bound and actionable UX without raw details', () async {
+    for (final retry in <Object?>[
+      1201,
+      -1,
+      0,
+      600001,
+      'private-token',
+      double.infinity,
+    ]) {
+      failure = FirebaseFunctionsException(
+        code: 'resource-exhausted',
+        message: 'private@example.test',
+        details: {'reason': 'usage-rate-limit', 'retryAfterMs': retry},
+      );
+      try {
+        await service(SessionAuth(currentUser: user)).status();
+        fail('quota rejection expected');
+      } on AccountDeletionException catch (error) {
+        expect(
+          error.retryAfter,
+          retry == 1201 ? const Duration(milliseconds: 1201) : isNull,
+        );
+        expect(
+          accountDeletionErrorMessage(error),
+          contains('Terlalu banyak permintaan'),
+        );
+        expect(accountDeletionErrorMessage(error), isNot(contains('private')));
+        if (retry == 1201) {
+          expect(accountDeletionErrorMessage(error), contains('2 detik'));
+        }
+      }
+    }
+    expect(
+      accountDeletionErrorMessage(
+        const AccountDeletionException('unavailable', 'usage-disabled'),
+      ),
+      contains('Status dan pembatalan tetap tersedia'),
+    );
+  });
+
+  test(
+    'C11: timeout does not automatically retry a destructive request',
+    () async {
+      failure = FirebaseFunctionsException(
+        code: 'deadline-exceeded',
+        message: 'timeout',
+      );
+      final auth = SessionAuth(currentUser: user);
+      final grant = await auth.reauthenticateWithPassword(
+        'Password123!',
+        SensitiveOperation.deleteAccount,
+      );
+      await expectLater(
+        service(auth).request(grant, requestId: 'req_same123'),
+        throwsA(isA<AccountDeletionException>()),
+      );
+      expect(calls, hasLength(1));
+      expect(calls.single.data, {'requestId': 'req_same123'});
+    },
+  );
 }

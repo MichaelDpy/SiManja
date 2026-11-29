@@ -182,6 +182,35 @@ void main() {
     },
   );
 
+  testWidgets(
+    'C11: polling respects server retry delay and preserves the frozen state',
+    (tester) async {
+      final auth = SessionAuth(currentUser: userA);
+      addTearDown(() => cleanup(tester, auth));
+      final gateway = UidGateway(auth)..statuses['A'] = processing;
+      await pump(tester, auth, gateway, MemoryDeletionLockStore());
+      gateway.failure = const AccountDeletionException(
+        'resource-exhausted',
+        'usage-rate-limit',
+        Duration(seconds: 60),
+      );
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      final callsAfterLimit = gateway.statusCalls;
+      await tester.pump(const Duration(seconds: 55));
+      await tester.pumpAndSettle();
+      expect(gateway.statusCalls, callsAfterLimit);
+      expect(AppState.instance.dataAccessSuspended, isTrue);
+      expect(
+        find.byKey(const Key('deletion-status-processing')),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(gateway.statusCalls, callsAfterLimit + 1);
+    },
+  );
+
   testWidgets('cancel sah memulihkan data setelah konfirmasi server', (
     tester,
   ) async {

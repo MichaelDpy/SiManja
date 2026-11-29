@@ -95,3 +95,14 @@ test('C10: hostile error/result getters cannot break the logging boundary', () =
   assert.equal(events.length, 2);
   assert.ok(!JSON.stringify(events).includes(sensitive));
 });
+
+test('C11: rate/kill-switch logs retain safe reasons without creating outage alerts for a pause', () => {
+  const events=[];
+  const context=createObservability({emit:(severity,payload)=>events.push({severity,...payload})}).begin('requestAccountDeletion');
+  context.error({code:'resource-exhausted',reason:'usage-rate-limit',uid:sensitive,retryAfterMs:123});
+  context.error({code:'unavailable',reason:'usage-disabled'});
+  context.error({code:'unavailable',reason:'usage-store-unavailable'});
+  assert.deepEqual(events.map((e)=>e.severity),['warn','warn','error']);
+  assert.deepEqual(events.map((e)=>e.reason),['usage-rate-limit','usage-disabled','usage-store-unavailable']);
+  assert.ok(!JSON.stringify(events).includes(sensitive));
+});

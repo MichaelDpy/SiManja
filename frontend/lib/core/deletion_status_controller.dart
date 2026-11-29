@@ -51,6 +51,7 @@ class DeletionStatusController extends ChangeNotifier {
   bool _disposed = false;
   Timer? _timer;
   int _failures = 0;
+  Duration? _serverRetryDelay;
 
   /// Status server terakhir yang diketahui untuk UID sesi ini.
   DeletionStatus? status;
@@ -78,6 +79,7 @@ class DeletionStatusController extends ChangeNotifier {
     _generation++;
     _timer?.cancel();
     _failures = 0;
+    _serverRetryDelay = null;
     status = null;
     fromCache = false;
     error = null;
@@ -122,11 +124,13 @@ class DeletionStatusController extends ChangeNotifier {
       final next = await gateway.status();
       if (!_isCurrent(generation, uid)) return;
       _failures = 0;
+      _serverRetryDelay = null;
       error = null;
       await _apply(next, uid);
     } catch (e) {
       if (!_isCurrent(generation, uid)) return;
       _failures++;
+      _serverRetryDelay = e is AccountDeletionException ? e.retryAfter : null;
       error = accountDeletionErrorMessage(e);
     } finally {
       if (_isCurrent(generation, uid)) {
@@ -208,6 +212,8 @@ class DeletionStatusController extends ChangeNotifier {
       final factor = 1 << (_failures - 1).clamp(0, 10);
       final next = pollInterval * factor;
       delay = next > maxRetryDelay ? maxRetryDelay : next;
+      final serverDelay = _serverRetryDelay;
+      if (serverDelay != null && serverDelay > delay) delay = serverDelay;
     } else if (state != null && state.accepted) {
       delay = pollInterval;
     }
