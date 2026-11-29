@@ -1,0 +1,143 @@
+// B2-16: logika jalur web hapus akun (tanpa emulator) + pemeriksaan resource
+// statis Hosting (tanpa token/password di URL/HTML/log, endpoint nyata ada).
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import {
+  allowedActions, createDeletionFlow, describeStatus, errorMessage, newRequestId,
+} from '../hosting/account-deletion/deletion-web.js';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+function fakeApi({ uid = 'A' } = {}) {
+  const calls = [];
+  const api = {
+    user: uid ? { uid, email: `${uid}@example.test` } : null,
+    calls,
+    failNext: null,
+    responses: {},
+    currentUser: () => api.user,
+    signInWithPassword: async () => {},
+    signInWithGoogle: async () => {},
+    signOut: async () => { api.user = null; },
+    call: async (name, data) => {
+      calls.push({ name, data });
+      if (api.failNext) { const e = api.failNext; api.failNext = null; throw e; }
+      if (api.hold) await api.hold;
+      return api.responses[name] ?? { state: 'requested', requestId: data.requestId ?? null };
+    },
+  };
+  return api;
+}
+
+test('request butuh persetujuan; payload hanya requestId (tanpa UID)', async () => {
+  const api = fakeApi();
+  const flow = createDeletionFlow(api);
+  const refused = await flow.request(false);
+  assert.equal(refused.ok, false);
+  assert.equal(api.calls.length, 0);
+
+  const ok = await flow.request(true);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(Object.keys(api.calls[0].data), ['requestId']);
+  assert.match(api.calls[0].data.requestId, /^req_[A-Za-z0-9]{24}$/);
+});
+
+test('klik ganda saat sibuk = satu panggilan; error → kirim ulang memakai ID sama', async () => {
+  const api = fakeApi();
+  const flow = createDeletionFlow(api);
+  let release;
+  api.hold = new Promise((r) => { release = r; });
+  const first = flow.request(true);
+  const second = await flow.request(true);
+  assert.equal(second.busy, true);
+  release();
+  await first;
+  api.hold = null;
+  assert.equal(api.calls.length, 1);
+
+  const api2 = fakeApi();
+  const f = createDeletionFlow(api2);
+  api2.failNext = Object.assign(new Error('x'), { code: 'functions/unavailable' });
+  const failed = await f.request(true);
+  assert.equal(failed.ok, false);
+  assert.match(failed.message, /Layanan belum dapat dihubungi/);
+  await f.request(true);
+  assert.equal(api2.calls[0].data.requestId, api2.calls[1].data.requestId);
+});
+
+test('status failed/cancelled → ID percobaan baru untuk kirim ulang', async () => {
+  const api = fakeApi();
+  const flow = createDeletionFlow(api);
+  await flow.request(true);
+  const old = api.calls[0].data.requestId;
+  api.responses.getAccountDeletionStatus = { state: 'failed', requestId: old };
+  await flow.refresh();
+  assert.equal(flow.attemptId, null);
+  await flow.request(true);
+  assert.notEqual(api.calls.at(-1).data.requestId, old);
+});
+
+test('hasil untuk sesi yang berganti dibuang', async () => {
+  const api = fakeApi();
+  const flow = createDeletionFlow(api);
+  let release;
+  api.hold = new Promise((r) => { release = r; });
+  const pending = flow.refresh();
+  api.user = { uid: 'B', email: 'b@example.test' };
+  release();
+  assert.deepEqual(await pending, { ok: false, stale: true });
+});
+
+test('tanpa sesi: status/request/cancel tidak memanggil server', async () => {
+  const api = fakeApi({ uid: null });
+  const flow = createDeletionFlow(api);
+  for (const result of [await flow.refresh(), await flow.request(true), await flow.cancel()]) {
+    assert.equal(result.ok, false);
+  }
+  assert.equal(api.calls.length, 0);
+});
+
+test('pesan login tidak membedakan email tak terdaftar dan password salah', () => {
+  const codes = ['auth/user-not-found', 'auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'];
+  const messages = new Set(codes.map((code) => errorMessage({ code })));
+  assert.equal(messages.size, 1);
+  assert.match(errorMessage({ code: 'functions/failed-precondition', details: { reason: 'deletion-not-cancellable' } }),
+    /tidak dapat dibatalkan/);
+});
+
+test('status: diterima bukan selesai; aksi sesuai status', () => {
+  assert.match(describeStatus({ state: 'requested' }), /belum selesai/);
+  assert.doesNotMatch(describeStatus({ state: 'requested' }), /telah dihapus/);
+  assert.deepEqual(allowedActions({ state: 'requested' }), { request: false, cancel: true });
+  assert.deepEqual(allowedActions({ state: 'processing' }), { request: false, cancel: false });
+  assert.deepEqual(allowedActions({ state: 'failed' }), { request: true, cancel: false });
+  assert.deepEqual(allowedActions({ state: 'completed' }), { request: false, cancel: false });
+  assert.match(newRequestId(), /^req_[A-Za-z0-9]{24}$/);
+});
+
+test('resource Hosting: form aman, tanpa token/password di URL/storage/log, endpoint nyata', () => {
+  const html = read('hosting/account-deletion/index.html');
+  const main = read('hosting/account-deletion/main.js');
+  assert.match(html, /<form id="signin-form" method="post"/);
+  assert.match(html, /type="password" autocomplete="current-password"/);
+  assert.doesNotMatch(html, /<script(?![^>]*src=)[^>]*>/); // tanpa script inline
+  for (const forbidden of [/innerHTML/, /location\.(search|hash|href\s*=)/, /localStorage|sessionStorage/,
+    /console\./, /document\.cookie/, /[?&](token|password|uid)=/i]) {
+    assert.doesNotMatch(main, forbidden, String(forbidden));
+  }
+  // Callable yang dipanggil benar-benar diekspor backend.
+  const index = read('functions/src/index.js');
+  for (const name of ['getAccountDeletionStatus', 'requestAccountDeletion', 'cancelAccountDeletion']) {
+    assert.match(index, new RegExp(`export const ${name}`));
+  }
+  for (const file of ['main.js', 'style.css', 'deletion-web.js']) {
+    assert.ok(existsSync(new URL(`../hosting/account-deletion/${file}`, import.meta.url)), file);
+  }
+  const hosting = JSON.parse(read('firebase.json')).hosting;
+  assert.equal(hosting.public, 'hosting');
+  const headers = hosting.headers.flatMap((h) => h.headers.map((x) => x.key));
+  for (const key of ['X-Frame-Options', 'Referrer-Policy', 'X-Content-Type-Options', 'Cache-Control']) {
+    assert.ok(headers.includes(key), key);
+  }
+});

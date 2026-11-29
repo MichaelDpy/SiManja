@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Hapus Akun SIMANJA</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Hapus Akun SIMANJA</h1>
+      <p class="identity">SIMANJA — aplikasi pencatat keuangan pribadi
+        (Android: <code>com.simanja.app</code>).</p>
+    </header>
+
+    <section aria-labelledby="scope-title">
+      <h2 id="scope-title">Yang terjadi saat akun dihapus</h2>
+      <h3>Dihapus</h3>
+      <ul>
+        <li>Semua transaksi keuangan di akun.</li>
+        <li>Profil (nama, telepon, alamat, kota, pekerjaan, pendapatan, preferensi).</li>
+        <li>Akun masuk SIMANJA (email/password atau Google).</li>
+      </ul>
+      <h3>Tidak ikut terhapus</h3>
+      <ul>
+        <li>Foto profil yang tersimpan lokal di perangkat (tidak pernah diunggah).</li>
+        <li>File CSV yang sudah kamu bagikan ke orang atau aplikasi lain.</li>
+        <li>Data di perangkat lain sampai aplikasi di sana keluar dari akun.</li>
+      </ul>
+      <h3>Yang disimpan dan berapa lama</h3>
+      <p>Catatan minimum penghapusan (ID permintaan, status, dan waktu — tanpa
+        nama atau email) disimpan untuk mencegah data dibuat ulang oleh sesi lama.
+        Masa simpannya mengikuti kebijakan retensi yang sedang ditetapkan.</p>
+      <h3>Alur</h3>
+      <ol>
+        <li>Masuk dengan akun SIMANJA yang ingin dihapus.</li>
+        <li>Kirim permintaan; data langsung dikunci dan diproses otomatis dalam
+          beberapa menit.</li>
+        <li>Pembatalan hanya bisa sebelum proses dimulai. Data yang sudah terhapus
+          tidak dapat dipulihkan.</li>
+      </ol>
+      <p>Di aplikasi Android: Profil → Keamanan Akun → Hapus akun.</p>
+    </section>
+
+    <section id="signin" aria-labelledby="signin-title">
+      <h2 id="signin-title">Masuk untuk melanjutkan</h2>
+      <form id="signin-form" method="post" autocomplete="on" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button id="signin-submit" type="submit">Masuk</button>
+      </form>
+      <button id="signin-google" type="button" class="secondary">Masuk dengan Google</button>
+      <p class="hint">Password hanya dikirim ke Firebase Authentication; tidak
+        pernah disimpan halaman ini atau dikirim lewat email.</p>
+    </section>
+
+    <section id="account" aria-labelledby="account-title" hidden>
+      <h2 id="account-title">Status penghapusan</h2>
+      <p>Masuk sebagai <strong id="account-email"></strong></p>
+      <p id="status-text" role="status"></p>
+      <p id="status-request" class="mono" hidden></p>
+      <div id="request-panel" hidden>
+        <label class="check">
+          <input id="confirm" type="checkbox">
+          Saya mengerti cakupan di atas dan ingin menghapus akun ini.
+        </label>
+        <button id="request" type="button" class="danger">Kirim permintaan hapus akun</button>
+      </div>
+      <button id="cancel" type="button" class="secondary" hidden>Batalkan permintaan</button>
+      <button id="refresh" type="button" class="link">Perbarui status</button>
+      <button id="signout" type="button" class="link">Keluar</button>
+    </section>
+
+    <p id="message" role="alert" aria-live="assertive"></p>
+
+    <section id="support" aria-labelledby="support-title" hidden>
+      <h2 id="support-title">Bantuan</h2>
+      <p>Tidak bisa masuk atau butuh bantuan? Hubungi
+        <a id="support-link" href="#"></a>. Jangan pernah mengirim password.</p>
+    </section>
+  </main>
+</body>
+</html>
