@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../core/deletion_status_controller.dart';
 import '../services/account_deletion_service.dart';
 import '../services/auth_service.dart';
 import 'reauth_dialog.dart';
@@ -144,7 +145,11 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         _status = status;
         if (!status.state.accepted) _attemptId = null;
       });
-      if (status.state.accepted) await _revokeGoogle();
+      if (status.state.accepted) {
+        await _revokeGoogle();
+        // Halaman kunci B2-15 mengambil alih setelah sinyal ini.
+        notifyDeletionStatusChanged();
+      }
     } catch (error) {
       // Konteks (centang, ID percobaan) dipertahankan untuk kirim ulang.
       if (_sameSession) {
@@ -159,7 +164,12 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     final user = _auth.currentUser;
     if (user == null || !user.providerIds.contains(googleProviderId)) return;
     final result = await _google.revoke();
-    if (_sameSession) setState(() => _googleResult = result);
+    if (!mounted || !_sameSession) return;
+    setState(() => _googleResult = result);
+    // SnackBar di ScaffoldMessenger aplikasi tetap terlihat walau halaman
+    // ini ditutup oleh halaman kunci.
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(googleAccessMessage(result))));
   }
 
   Future<void> _cancel() async {
@@ -198,6 +208,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         _understood = false;
         _message = 'Permintaan dibatalkan. Akun tetap aktif.';
       });
+      notifyDeletionStatusChanged();
     } catch (error) {
       if (_sameSession) {
         setState(() => _message = accountDeletionErrorMessage(error));
@@ -251,7 +262,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (state != DeletionState.none && state != DeletionState.cancelled)
-            _StatusCard(status: _status!),
+            DeletionStatusCard(status: _status!),
           if (state.cancellable) ...[
             const SizedBox(height: 12),
             OutlinedButton(
@@ -364,8 +375,9 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
   }
 }
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.status});
+/// Kartu status penghapusan dari server (dipakai juga halaman kunci B2-15).
+class DeletionStatusCard extends StatelessWidget {
+  const DeletionStatusCard({super.key, required this.status});
   final DeletionStatus status;
 
   @override
@@ -427,13 +439,16 @@ class _GoogleNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     key: Key('deletion-google-${result.name}'),
-    result == GoogleAccessResult.revoked
-        ? 'Akses Google untuk SIMANJA sudah dicabut.'
-        : 'Akses Google untuk SIMANJA belum dapat dicabut dari aplikasi. '
-              'Kamu dapat mencabutnya di Akun Google → Keamanan → Aplikasi '
-              'pihak ketiga.',
+    googleAccessMessage(result),
   );
 }
+
+String googleAccessMessage(GoogleAccessResult result) =>
+    result == GoogleAccessResult.revoked
+    ? 'Akses Google untuk SIMANJA sudah dicabut.'
+    : 'Akses Google untuk SIMANJA belum dapat dicabut dari aplikasi. '
+          'Kamu dapat mencabutnya di Akun Google → Keamanan → Aplikasi '
+          'pihak ketiga.';
 
 class _Bullet extends StatelessWidget {
   const _Bullet(this.text);

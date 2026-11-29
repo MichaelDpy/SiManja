@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/deletion_status_controller.dart';
 import '../core/session_controller.dart';
 import '../core/firebase_bootstrap.dart';
 import '../repositories/profile_repository.dart';
 import '../repositories/transaction_repository.dart';
 import '../widgets/email_verification_banner.dart';
 import '../widgets/transaction_sync_status.dart';
+import '../services/account_deletion_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/session_scope.dart';
+import 'deletion_lock_page.dart';
 import 'intro_page.dart';
 import 'login_page.dart';
 import 'main_shell.dart';
@@ -22,6 +25,8 @@ class SessionGate extends StatefulWidget {
     this.homeBuilder,
     this.profiles,
     this.transactions,
+    this.deletionGateway,
+    this.deletionStore,
   });
   final AuthGateway? auth;
   final AppState? state;
@@ -30,14 +35,21 @@ class SessionGate extends StatefulWidget {
   final ProfileRepository? profiles;
   final TransactionRepository? transactions;
 
+  /// B2-15: status hapus akun. Default produksi memakai callable B10 bila
+  /// [auth] tidak disuntik; tes yang menyuntik auth harus menyuntik ini juga.
+  final AccountDeletionGateway? deletionGateway;
+  final DeletionLockStore? deletionStore;
+
   @override
   State<SessionGate> createState() => _SessionGateState();
 }
 
-class _SessionGateState extends State<SessionGate> {
+class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   SessionController? _session;
+  DeletionStatusController? _deletion;
   String? _lastUid;
   bool _navigationQueued = false;
+  bool _wasLocked = false;
 
   @override
   void initState() {
@@ -64,9 +76,40 @@ class _SessionGateState extends State<SessionGate> {
         widget.auth ?? AuthService.instance,
         state: state,
       )..addListener(_changed);
+      final gateway =
+          widget.deletionGateway ??
+          (widget.auth == null ? CloudAccountDeletionService.instance : null);
+      if (gateway != null) {
+        _deletion = DeletionStatusController(
+          session: _session!,
+          gateway: gateway,
+          store: widget.deletionStore,
+        )..addListener(_deletionChanged);
+      }
+      WidgetsBinding.instance.addObserver(this);
     } catch (_) {
       // Route langsung sebelum bootstrap tidak boleh membuka Home.
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _deletion?.appResumed();
+  }
+
+  void _deletionChanged() {
+    if (!mounted) return;
+    final locked = _deletion!.locked;
+    if (locked && !_wasLocked) {
+      // Tutup form/dialog di atas beranda yang masih memegang data akun.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final self = ModalRoute.of(context);
+        Navigator.of(context).popUntil((r) => r == self || r.isFirst);
+      });
+    }
+    _wasLocked = locked;
+    setState(() {});
   }
 
   void _changed() {
@@ -100,6 +143,9 @@ class _SessionGateState extends State<SessionGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _deletion?.removeListener(_deletionChanged);
+    _deletion?.dispose();
     _session?.removeListener(_changed);
     _session?.dispose();
     super.dispose();
@@ -166,6 +212,10 @@ class _SessionGateState extends State<SessionGate> {
       return widget.showIntroWhenSignedOut
           ? const IntroPage()
           : LoginPage(auth: session.auth);
+    }
+    final deletion = _deletion;
+    if (deletion != null && deletion.locked) {
+      return DeletionLockPage(controller: deletion);
     }
     final state = session.state;
     if (state.profileLoading) {
