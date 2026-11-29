@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DeletionError, States, TOMBSTONE_RETENTION, planCancel, planRequest } from '../functions/src/deletion.js';
 import {
   BACKOFF_CAP_MS, JobStatus, LEASE_MS, MAX_ATTEMPTS, STAGES,
-  backoffMs, failedLifecycle, planCheckpoint, planClaim, planComplete, planFailure, planRelease,
+  backoffMs, failedLifecycle, planCheckpoint, planClaim, planComplete, planExpire, planFailure, planRelease,
 } from '../functions/src/deletion-job.js';
 
 const t0 = Date.UTC(2026, 10, 29, 3);
@@ -150,4 +150,22 @@ test('B2-12: lifecycle tidak cocok (bukan processing / requestId lain) ditolak',
     { nowMs: t0 + 2 }), 'lifecycle-mismatch');
   rejects(() => planComplete(atDone.job, { ...first.lifecycle, state: States.failed }, atDone.lease,
     { nowMs: t0 + 2 }), 'lifecycle-mismatch');
+});
+
+test('B2-13: job lewat deadline ditutup failed (job + lifecycle); dalam deadline/lease aktif tidak', () => {
+  const first = claim(null, requested, 'w1', t0);
+  const pending = planFailure(first.job, first.lease, { reason: 'transient', nowMs: t0 + 1 }).job;
+  assert.equal(planExpire(pending, first.lifecycle, { nowMs: t0 + 2 }).reason, 'within-deadline');
+  assert.equal(planExpire(first.job, first.lifecycle, { nowMs: t0 + 2 }).reason, 'lease-held');
+  const late = pending.deadlineAtMs + 1;
+  const plan = planExpire(pending, first.lifecycle, { nowMs: late });
+  assert.equal(plan.expired, true);
+  assert.equal(plan.job.status, JobStatus.failed);
+  assert.equal(plan.job.recoveryOwner, 'operations');
+  assert.equal(plan.job.lastError.reason, 'deadline-exceeded');
+  assert.equal(plan.lifecycle.state, States.failed);
+  assert.equal(planExpire(plan.job, plan.lifecycle, { nowMs: late + 1 }).expired, false);
+  // Lifecycle milik permintaan lain tidak ikut diubah.
+  const other = planExpire(pending, { ...first.lifecycle, requestId: 'req_lain_0001' }, { nowMs: late });
+  assert.equal(other.lifecycle, null);
 });

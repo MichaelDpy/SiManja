@@ -255,3 +255,38 @@ export function planComplete(job, lifecycle, lease, { nowMs }) {
     },
   };
 }
+
+/**
+ * B2-13: job yang melewati deadline tanpa sempat diklaim lagi (menunggu
+ * backoff atau lease worker crash) ditutup sebagai `failed` beserta
+ * lifecycle-nya (tetap beku, pemilik pemulihan `operations`). Mencegah job
+ * tertinggal pending selamanya dan disapu tanpa batas.
+ *
+ * @returns {{expired: false, reason: string} | {expired: true, job: object, lifecycle: object|null}}
+ */
+export function planExpire(job, lifecycle, { nowMs }) {
+  if (!job || (job.status !== JobStatus.pending && job.status !== JobStatus.leased)) {
+    return { expired: false, reason: `job-${job?.status ?? 'none'}` };
+  }
+  if (job.status === JobStatus.leased && job.leaseExpiresAtMs > nowMs) {
+    return { expired: false, reason: 'lease-held' };
+  }
+  if (nowMs <= job.deadlineAtMs) return { expired: false, reason: 'within-deadline' };
+  const sameRequest = lifecycle?.requestId === job.requestId
+    && (lifecycle.state === States.processing || lifecycle.state === States.requested);
+  return {
+    expired: true,
+    job: {
+      ...job,
+      status: JobStatus.failed,
+      leaseOwner: null,
+      leaseExpiresAtMs: 0,
+      nextAttemptAtMs: 0,
+      version: job.version + 1,
+      updatedAtMs: nowMs,
+      lastError: { reason: 'deadline-exceeded', atMs: nowMs },
+      recoveryOwner: 'operations',
+    },
+    lifecycle: sameRequest ? failedLifecycle(lifecycle, nowMs) : null,
+  };
+}

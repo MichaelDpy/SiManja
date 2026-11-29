@@ -3,7 +3,7 @@
 // dapat memegang lease bersamaan dan checkpoint basi ditolak.
 import { LIFECYCLE_COLLECTION } from './deletion.js';
 import {
-  JOB_COLLECTION, failedLifecycle, planCheckpoint, planClaim, planComplete, planFailure, planRelease,
+  JOB_COLLECTION, failedLifecycle, planCheckpoint, planClaim, planComplete, planExpire, planFailure, planRelease,
 } from './deletion-job.js';
 
 const refs = (db, uid) => ({
@@ -72,6 +72,19 @@ export async function completeJob(db, uid, lease, { nowMs = Date.now() } = {}) {
     if (!plan.completed) return plan;
     tx.set(r.job, plan.job);
     tx.set(r.lifecycle, plan.lifecycle);
+    return plan;
+  });
+}
+
+/** B2-13: tutup job yang lewat deadline (job + lifecycle failed, atomik). */
+export async function expireJob(db, uid, { nowMs = Date.now() } = {}) {
+  const r = refs(db, uid);
+  return db.runTransaction(async (tx) => {
+    const [jobSnap, lifecycleSnap] = await Promise.all([tx.get(r.job), tx.get(r.lifecycle)]);
+    const plan = planExpire(data(jobSnap), data(lifecycleSnap), { nowMs });
+    if (!plan.expired) return plan;
+    tx.set(r.job, plan.job);
+    if (plan.lifecycle) tx.set(r.lifecycle, plan.lifecycle);
     return plan;
   });
 }

@@ -6,12 +6,14 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 
 import {
   LIFECYCLE_COLLECTION, DeletionError, assertRecentAuth, callerUid,
   planCancel, planRequest, toStatus, validateRequestId,
 } from './deletion.js';
+import { sweepDeletionJobs } from './deletion-pipeline.js';
 
 // Region harus sama dengan client (lib/services/account_deletion_service.dart).
 // Default Firebase dipakai sampai region R00 diputuskan.
@@ -100,3 +102,22 @@ export const cancelAccountDeletion = onCall(callableOptions, wrap(async (request
   });
   return toStatus(result);
 }));
+
+// B2-13: worker penghapusan. Scheduler (bukan trigger Firestore langsung):
+// permintaan `requested` tetap dapat dibatalkan sampai sweep berikutnya
+// mengklaimnya, dan backoff/yield/lease kedaluwarsa dilanjutkan tanpa loop
+// tidur atau self-write trigger. Butuh Cloud Scheduler (Blaze) saat deploy;
+// tidak di-deploy otomatis. Satu instance; lease mencegah tumpang tindih.
+export const sweepAccountDeletions = onSchedule({
+  schedule: 'every 10 minutes',
+  timeoutSeconds: 540,
+  maxInstances: 1,
+  retryCount: 0,
+}, async () => {
+  const results = await sweepDeletionJobs(db, getAuth(), {
+    onError: (uid, error) => logger.error('account deletion sweep failed', { uid, name: error?.name, code: error?.code }),
+  });
+  for (const { uid, outcome, stage, reason } of results) {
+    logger.info('account deletion sweep', { uid, outcome, stage: stage ?? null, reason: reason ?? null });
+  }
+});
