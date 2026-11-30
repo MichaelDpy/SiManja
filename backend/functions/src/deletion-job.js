@@ -213,7 +213,7 @@ export function failedLifecycle(lifecycle, nowMs) {
  * B2-12: finalisasi setelah semua tahap (`done`). Lifecycle menjadi tombstone
  * `completed` dengan field minimum (tanpa data pribadi) dan job ditutup dalam
  * transaction yang sama. Tidak menulis TTL/kedaluwarsa: durasi retensi
- * tombstone belum diputuskan (TOMBSTONE_RETENTION, OPEN → C12).
+ * tombstone mengikuti hold pengaman C12 (TOMBSTONE_RETENTION); jangan beri TTL.
  *
  * @returns {{completed: false, reason: 'already-completed'} |
  *   {completed: true, job: object, lifecycle: object}}

@@ -133,7 +133,7 @@ test('B2-12: completed hanya setelah tahap done; tombstone minimum tanpa TTL; id
   assert.equal(plan.job.status, JobStatus.done);
   assert.equal(plan.job.leaseOwner, null);
   // Durasi retensi belum diputuskan: tidak ada TTL tebakan.
-  assert.equal(TOMBSTONE_RETENTION.status, 'OPEN');
+  assert.equal(TOMBSTONE_RETENTION.status, 'RETAIN_FOR_REPLAY_PROTECTION');
   assert.equal(TOMBSTONE_RETENTION.durationMs, null);
   assert.deepEqual(planComplete(plan.job, plan.lifecycle, atDone.lease, { nowMs: t0 + 3 }),
     { completed: false, reason: 'already-completed' });

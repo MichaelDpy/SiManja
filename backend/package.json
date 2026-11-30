@@ -6,6 +6,7 @@
     "node": ">=22.16.0"
   },
   "scripts": {
+    "recovery": "node scripts/recovery-drill.mjs",
     "emulators": "npm --prefix functions install --no-audit --no-fund && firebase emulators:start --project demo-simanja",
     "pretest": "npm --prefix functions install --no-audit --no-fund",
     "test": "firebase emulators:exec --only auth,firestore,functions --project demo-simanja \"node --test --test-concurrency=1 test/*.test.mjs\""

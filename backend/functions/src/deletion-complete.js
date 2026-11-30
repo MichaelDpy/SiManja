@@ -1,6 +1,6 @@
 // B2-12: langkah akhir job penghapusan — setelah tahap `done` (transaksi,
 // profil, Auth selesai), lifecycle menjadi tombstone `completed` dan job
-// ditutup. Tombstone tetap disimpan (retensi OPEN, lihat TOMBSTONE_RETENTION)
+// ditutup. Tombstone tetap disimpan (hold C12, lihat TOMBSTONE_RETENTION)
 // karena rules C09 memakainya untuk menolak rekreasi data oleh token lama.
 import { completeJob } from './deletion-job-store.js';
 import { stageFailure } from './deletion-stage.js';

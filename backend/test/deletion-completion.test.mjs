@@ -134,12 +134,14 @@ test('B2-12: callable dengan token lama tidak membuka ulang dan status tidak mem
 
   await fails(a.call('requestAccountDeletion', { requestId: rid() }), 'permission-denied', 'account-not-found');
   await fails(a.call('cancelAccountDeletion', {}), 'failed-precondition', 'deletion-not-cancellable');
-  const status = await a.call('getAccountDeletionStatus', { uid: b.uid });
+  await fails(a.call('getAccountDeletionStatus', { uid: b.uid }), 'invalid-argument', 'invalid-payload');
+  const status = await a.call('getAccountDeletionStatus', {});
   assert.equal(status.state, 'completed');
   assert.equal(status.requestId, requestId);
   assert.equal((await lifecycle(a.uid)).state, 'completed');
-  // Akun lain tetap tanpa lifecycle, dan payload uid diabaikan.
-  assert.deepEqual(await b.call('getAccountDeletionStatus', { uid: a.uid }), { state: 'none' });
+  // Field uid tambahan ditolak; setiap akun hanya mendapat status token sendiri.
+  await fails(b.call('getAccountDeletionStatus', { uid: a.uid }), 'invalid-argument', 'invalid-payload');
+  assert.deepEqual(await b.call('getAccountDeletionStatus', {}), { state: 'none' });
 });
 
 test('B2-12: completed tidak ditulis sebelum semua tahap selesai', async () => {

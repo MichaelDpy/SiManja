@@ -47,15 +47,16 @@ export const FROZEN_STATES = Object.freeze([
 ]);
 
 /**
- * Retensi tombstone `completed` (dan record job). Durasi BELUM diputuskan
- * (pemilik data/C12): tombstone dipertahankan tanpa batas waktu dan tidak ada
- * purge/TTL otomatis sampai keputusan masuk. Isi tombstone minimum: state,
+ * C12: tombstone `completed` tetap disimpan tanpa TTL karena belum ada
+ * bukti bahwa seluruh token tertunda/arsip pemulihan sudah tidak dapat replay.
+ * Job selesai terpisah dari tombstone; alat retensi emulator dapat membersihkan
+ * job lama hanya bila tombstone completed yang cocok tetap ada. Isi minimum: state,
  * previousState, requestId, requestedAtMs, completedAtMs, updatedAtMs, version.
  */
 export const TOMBSTONE_RETENTION = Object.freeze({
-  status: 'OPEN',
+  status: 'RETAIN_FOR_REPLAY_PROTECTION',
   durationMs: null,
-  owner: 'C12',
+  owner: 'operations',
   reason: 'anti-rekreasi users/{uid} dari token/pending write lama',
 });
 
