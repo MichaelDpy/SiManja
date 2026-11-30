@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_environment.dart';
+import 'app_check_policy.dart';
+import 'firebase_app_check_setup.dart';
 import 'app_diagnostics.dart';
 import 'firestore_cache_policy.dart';
 import 'session_artifacts.dart';
@@ -19,6 +21,7 @@ abstract final class FirebaseBootstrap {
   static FirebaseApp? _app;
   static FirebaseEnvironmentConfig? _config;
   static bool _emulatorsConnected = false;
+  static final _appCheck = AppCheckInitializer();
 
   static FirebaseApp get app => _app ?? Firebase.app();
   static FirebaseAuth get auth => FirebaseAuth.instanceFor(app: app);
@@ -61,6 +64,25 @@ abstract final class FirebaseBootstrap {
   static Future<void> _initialize() async {
     // Validasi selalu lebih dulu: konfigurasi salah tidak boleh membuat app.
     final config = _config ?? FirebaseEnvironmentConfig.fromEnvironment();
+    final appCheckPolicy = AppCheckPolicy.resolve(
+      environment: config.environment,
+      platform: FirebaseEnvironmentConfig.currentPlatform(),
+      releaseBuild: kReleaseMode,
+      platformSupported:
+          kIsWeb ||
+          {
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+            TargetPlatform.macOS,
+          }.contains(defaultTargetPlatform),
+      debugProvider: const String.fromEnvironment(
+        'SIMANJA_APP_CHECK_DEBUG',
+        defaultValue: 'false',
+      ),
+      webSiteKey: const String.fromEnvironment(
+        'SIMANJA_APP_CHECK_WEB_SITE_KEY',
+      ),
+    );
     _config = config;
 
     if (_app == null) {
@@ -92,6 +114,12 @@ abstract final class FirebaseBootstrap {
         );
       }
     }
+
+    // Must finish after Firebase init and before accessing service instances.
+    await _appCheck.initialize(
+      appCheckPolicy,
+      activate: (policy) => activateFirebaseAppCheck(app, policy),
+    );
 
     FirestoreCachePolicy.configure(firestore);
     try {

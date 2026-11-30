@@ -17,6 +17,7 @@ import { sweepDeletionJobs } from './deletion-pipeline.js';
 import { createObservability, instrumentCallable } from './observability.js';
 import { UsageError, CALLABLE_RUNTIME_LIMITS, deletionWorkerEnabled } from './usage-limits.js';
 import { enforceUsage } from './usage-quota.js';
+import { callableAppCheckOptions } from './app-check.js';
 
 // Region harus sama dengan client (lib/services/account_deletion_service.dart).
 // Default Firebase dipakai sampai region R00 diputuskan.
@@ -76,9 +77,7 @@ async function assertActiveAccount(uid) {
 
 const callableOptions = {
   ...CALLABLE_RUNTIME_LIMITS,
-  // App Check dipasang di B16; sampai saat itu otorisasi bergantung pada
-  // token Auth + recent login yang diperiksa di bawah.
-  enforceAppCheck: false,
+  ...callableAppCheckOptions(),
 };
 
 export const getAccountDeletionStatus = onCall(callableOptions, wrap('getAccountDeletionStatus', async (request) => {

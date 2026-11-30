@@ -13,6 +13,7 @@ import '../models/sync_failure.dart';
 import '../services/auth_service.dart';
 import '../widgets/local_avatar.dart';
 import '../widgets/session_scope.dart';
+import 'ai_chat_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -669,6 +670,35 @@ class _ProfilePageState extends State<ProfilePage> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
+                    ListTile(
+                      key: const Key('profile-chat'),
+                      leading: const Icon(Icons.chat_bubble_outline),
+                      title: const Text('Asisten SIMANJA'),
+                      subtitle: const Text(
+                        'Interface chat tersedia; AI belum terhubung',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        final session = SessionScope.maybeOf(context);
+                        if (session == null ||
+                            session.user == null ||
+                            session.error != null ||
+                            session.auth.currentUser?.uid !=
+                                session.user?.uid ||
+                            session.state.sessionUid != session.user?.uid ||
+                            session.checking ||
+                            session.signingOut ||
+                            session.state.dataAccessSuspended) {
+                          return;
+                        }
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => AiChatPage(session: session),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       key: const Key('profile-security'),
                       leading: const Icon(Icons.shield_outlined),

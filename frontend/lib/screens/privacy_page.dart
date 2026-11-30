@@ -99,6 +99,15 @@ class PrivacyPage extends StatelessWidget {
                       'ganti password dari Profil → Keamanan Akun.',
                 ),
                 _DataItem(
+                  icon: Icons.chat_bubble_outline,
+                  title: 'Asisten SIMANJA',
+                  detail:
+                      'Interface chat dapat dibuka dari Profil. Layanan AI dan '
+                      'pengiriman laporan belum diaktifkan. Draft hanya ada '
+                      'sementara di halaman chat dan dihapus ketika halaman '
+                      'ditutup atau sesi akun berubah.',
+                ),
+                _DataItem(
                   icon: Icons.delete_outline,
                   title: 'Hapus Akun',
                   detail:
@@ -120,6 +129,9 @@ class PrivacyPage extends StatelessWidget {
                   detail:
                       'Autentikasi, penyimpanan data, dan layanan akun memakai '
                       'Firebase Auth, Cloud Firestore, dan Cloud Functions. '
+                      'Firebase App Check menyiapkan verifikasi aplikasi/perangkat '
+                      'pada lingkungan cloud; aktivasi dan penerimaan token '
+                      'bergantung konfigurasi layanan. '
                       'Kebijakan privasi Google berlaku untuk layanan ini.',
                 ),
                 _DataItem(

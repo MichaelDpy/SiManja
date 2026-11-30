@@ -7,6 +7,7 @@ import 'package:simanja/core/theme.dart';
 import 'package:simanja/main.dart';
 import 'package:simanja/screens/account_security_page.dart';
 import 'package:simanja/screens/privacy_page.dart';
+import 'package:simanja/screens/ai_chat_page.dart';
 import 'package:simanja/services/auth_service.dart';
 
 import 'support/memory_profiles.dart';
@@ -51,6 +52,8 @@ void main() {
   }
 
   Future<void> tapEntry(WidgetTester tester, String key) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     final entry = find.byKey(Key(key));
     await tester.scrollUntilVisible(
       entry,
@@ -86,6 +89,61 @@ void main() {
     expect(find.byType(AccountSecurityPage), findsNothing);
     expect(find.byKey(const Key('profile-security')), findsOneWidget);
   });
+
+  testWidgets(
+    'Profil membuka interface chat nonaktif dan Back mempertahankan draft profil',
+    (tester) async {
+      await openProfile(tester);
+      final nameField = find.byKey(const Key('profile-name'));
+      // Opening chat is navigation only; the profile State stays mounted below it.
+      await tester.enterText(nameField, 'Draft profil tetap ada');
+      await tapEntry(tester, 'profile-chat');
+      expect(find.byType(AiChatPage), findsOneWidget);
+      expect(find.text('Asisten AI belum terhubung'), findsOneWidget);
+      await tester.tap(find.text('Bagaimana cara mencatat pengeluaran?'));
+      await tester.pumpAndSettle();
+      final send = find.byKey(const Key('ai-chat-send'));
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AiChatPage), findsNothing);
+      expect(find.byKey(const Key('profile-chat')), findsOneWidget);
+      expect(find.text('Draft profil tetap ada'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'pergantian akun menutup interface chat dan dialog privasi akun lama',
+    (tester) async {
+      final auth = await openProfile(tester);
+      await tapEntry(tester, 'profile-chat');
+      await tester.enterText(
+        find.byKey(const Key('ai-chat-input')),
+        'Draft privat A',
+      );
+      await tester.tap(find.byTooltip('Privasi asisten'));
+      await tester.pumpAndSettle();
+      auth.emit(const SessionUser('B', 'b@example.test', emailVerified: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiChatPage), findsNothing);
+      expect(find.text('Draft privat A'), findsNothing);
+      expect(find.text('Privasi asisten'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'logout dari sesi menutup chat; Back tidak menghidupkan halaman lama',
+    (tester) async {
+      final auth = await openProfile(tester);
+      await tapEntry(tester, 'profile-chat');
+      auth.emit(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(AiChatPage), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AiChatPage), findsNothing);
+    },
+  );
 
   testWidgets('Profil membuka halaman lisensi yang memuat lisensi font', (
     tester,
