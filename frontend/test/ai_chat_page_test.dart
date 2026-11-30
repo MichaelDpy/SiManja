@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:simanja/core/theme.dart';
+import 'package:simanja/models/ai_chat_privacy.dart';
 import 'package:simanja/screens/ai_chat_page.dart';
 import 'package:simanja/services/ai_chat_gateway.dart';
 import 'package:simanja/widgets/session_scope.dart';
@@ -29,6 +30,16 @@ void main() {
     await icons.load();
   });
 
+  Future<void> acceptConsent(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Privasi asisten'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Setuju untuk sesi ini'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> mount(
     WidgetTester tester, {
     AiChatGateway? service,
@@ -38,6 +49,8 @@ void main() {
     double textScale = 1,
     double keyboard = 0,
     GlobalKey? previewKey,
+    bool consent = true,
+    ValueNotifier<AiChatGateway>? gatewaySource,
   }) async {
     fixture = ChatSessionFixture();
     gateway = ControlledAiChatGateway();
@@ -46,13 +59,20 @@ void main() {
       gateway.finish();
       await fixture.close();
     });
-    final page = AiChatPage(
+    Widget page(AiChatGateway adapter) => AiChatPage(
       session: missingScope || inherited ? null : fixture.session,
-      gateway: service ?? gateway,
+      gateway: adapter,
     );
+    if (gatewaySource != null) gatewaySource.value = service ?? gateway;
+    final boundPage = gatewaySource == null
+        ? page(service ?? gateway)
+        : ValueListenableBuilder<AiChatGateway>(
+            valueListenable: gatewaySource,
+            builder: (_, adapter, _) => page(adapter),
+          );
     Widget content = inherited
-        ? SessionScope(controller: fixture.session, child: page)
-        : page;
+        ? SessionScope(controller: fixture.session, child: boundPage)
+        : boundPage;
     content = MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: theme ?? AppTheme.dark,
@@ -71,7 +91,220 @@ void main() {
           : RepaintBoundary(key: previewKey, child: content),
     );
     await tester.pumpAndSettle();
+    if (consent && !missingScope && service == null) {
+      await acceptConsent(tester);
+    }
   }
+
+  testWidgets(
+    'consent is unchecked and refusing never sends; withdrawal clears local chat',
+    (tester) async {
+      await mount(tester, consent: false);
+      await tester.enterText(input, 'Draft before consent');
+      await tester.pump();
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+      await tester.tap(find.byTooltip('Privasi asisten'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Setuju untuk sesi ini'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      expect(gateway.requests, isEmpty);
+      expect(
+        tester.widget<TextField>(input).controller!.text,
+        'Draft before consent',
+      );
+      await acceptConsent(tester);
+      await tester.tap(send);
+      gateway.answer(0, 'A temporary answer');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Privasi asisten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cabut persetujuan'));
+      await tester.pumpAndSettle();
+      expect(find.text('A temporary answer'), findsNothing);
+      expect(find.text('Persetujuan diperlukan'), findsOneWidget);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    },
+  );
+
+  testWidgets('old privacy dialog cannot grant permission to a new account', (
+    tester,
+  ) async {
+    await mount(tester, consent: false);
+    await tester.tap(find.byTooltip('Privasi asisten'));
+    await tester.pumpAndSettle();
+    fixture.auth.emit(ChatSessionFixture.userB);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Setuju untuk sesi ini'), findsNothing);
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    await tester.enterText(input, 'Account B');
+    await tester.pump();
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    expect(gateway.requests, isEmpty);
+  });
+
+  testWidgets(
+    'gateway replacement invalidates open privacy and report dialogs',
+    (tester) async {
+      final source = ValueNotifier<AiChatGateway>(
+        const UnavailableAiChatGateway(),
+      );
+      final replacement = ControlledAiChatGateway();
+      addTearDown(source.dispose);
+      addTearDown(replacement.finish);
+      await mount(tester, consent: false, gatewaySource: source);
+      await tester.tap(find.byTooltip('Privasi asisten'));
+      await tester.pumpAndSettle();
+      source.value = replacement;
+      await tester.pumpAndSettle();
+      expect(find.text('Layanan asisten berubah'), findsOneWidget);
+      expect(find.text('Setuju untuk sesi ini'), findsNothing);
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      await acceptConsent(tester);
+      await tester.enterText(input, 'Replacement question');
+      await tester.pump();
+      await tester.tap(send);
+      replacement.answer(0, 'Replacement answer');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laporkan jawaban'));
+      await tester.pumpAndSettle();
+      source.value = gateway;
+      await tester.pumpAndSettle();
+      expect(find.text('Layanan asisten berubah'), findsOneWidget);
+      expect(find.text('Kirim laporan'), findsNothing);
+      expect(replacement.reports, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'report opt-in, pending, safe error, retry and receipt are honest',
+    (tester) async {
+      await mount(tester);
+      await tester.enterText(input, 'A question');
+      await tester.pump();
+      await tester.tap(send);
+      gateway.answer(0, 'A reportable answer');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laporkan jawaban'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.byKey(const Key('ai-chat-report-include-answer')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Kirim laporan'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('ai-chat-report-reason')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(aiChatReportReasonLabel(AiChatReportReason.privacy)).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kirim laporan'));
+      await tester.pump();
+      expect(find.text('Mengirim laporan…'), findsOneWidget);
+      expect(gateway.reports.single.answer, isNull);
+      gateway.failReport(0, StateError('token=private'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('token=private'), findsNothing);
+      await tester.tap(find.text('Coba kirim lagi'));
+      await tester.pump();
+      expect(gateway.reports[0].reportId, gateway.reports[1].reportId);
+      gateway.acceptReport(1);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Laporan diterima layanan. Tindak lanjut belum dipastikan.'),
+        findsOneWidget,
+      );
+      expect(find.text('Kirim laporan'), findsNothing);
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Laporan diterima'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'unavailable reporting has no fake success; report dialog clears on logout',
+    (tester) async {
+      await mount(tester);
+      gateway.reportsAvailable = false;
+      await tester.enterText(input, 'Question');
+      await tester.pump();
+      await tester.tap(send);
+      gateway.answer(0, 'Answer');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laporkan jawaban'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Layanan laporan belum tersedia'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Laporan diterima layanan'), findsNothing);
+      fixture.auth.emit(null);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Layanan laporan belum tersedia'),
+        findsNothing,
+      );
+      expect(
+        find.textContaining('Sesi atau percakapan berubah.'),
+        findsOneWidget,
+      );
+      expect(gateway.reports, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'report timeout releases pending and ignores a late acknowledgment',
+    (tester) async {
+      await mount(tester);
+      await tester.enterText(input, 'Question');
+      await tester.pump();
+      await tester.tap(send);
+      gateway.answer(0, 'Answer');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laporkan jawaban'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ai-chat-report-reason')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(aiChatReportReasonLabel(AiChatReportReason.other)).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kirim laporan'));
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.text('Coba kirim lagi'), findsOneWidget);
+      gateway.acceptReport(0);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Laporan diterima layanan'), findsNothing);
+    },
+  );
 
   testWidgets(
     'default unavailable service is honest; examples fill draft without sending',
@@ -375,6 +608,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Privasi asisten'));
+    await tester.pumpAndSettle();
+    await capture('chat-privacy-light');
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    await acceptConsent(tester);
     await tester.enterText(input, 'Bagaimana membaca laporan bulanan?');
     await tester.pump();
     await tester.tap(send);
@@ -385,5 +624,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await capture('chat-reply-light');
+    await tester.tap(find.text('Laporkan jawaban'));
+    await tester.pumpAndSettle();
+    await capture('chat-report-light');
   }, skip: Platform.environment['SIMANJA_CHAT_PREVIEW_DIR'] == null);
 }

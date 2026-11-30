@@ -17,6 +17,7 @@ void main() {
     await tick();
     chat = AiChatController(session: fixture.session, gateway: gateway);
     expect(chat.authorized, isTrue);
+    expect(chat.grantConsent(gateway.disclosure!), isTrue);
   });
   tearDown(() async {
     chat.dispose();
@@ -146,6 +147,7 @@ void main() {
     );
     await tick();
     expect(chat.authorized, isTrue);
+    chat.grantConsent(gateway.disclosure!);
     chat.setDraft('After resume');
     final logoutPending = chat.send();
     await fixture.session.signOut();

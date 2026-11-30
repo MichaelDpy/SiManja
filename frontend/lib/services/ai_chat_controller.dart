@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/session_controller.dart';
 import '../models/ai_chat_message.dart';
+import '../models/ai_chat_privacy.dart';
 import 'ai_chat_gateway.dart';
 
 /// Page-owned, ephemeral conversation. Invalidating a generation ignores a
@@ -39,8 +40,14 @@ class AiChatController extends ChangeNotifier {
   String _conversationId = _newId();
   String? _error;
   AiChatRequest? _failed;
-  Completer<String>? _waiting;
+  Completer<AiChatReply>? _waiting;
   Timer? _timeout;
+  AiChatDisclosure? _consent;
+  final _reportStatus = <String, AiChatReportStatus>{};
+  final _reportErrors = <String, String>{};
+  final _reportRequests = <String, AiChatReport>{};
+  final _reportWaiting = <String, Completer<AiChatReportReceipt>>{};
+  final _reportTimers = <String, Timer>{};
 
   List<AiChatMessage> get messages => List.unmodifiable(_messages);
   String get draft => _draft;
@@ -49,11 +56,19 @@ class AiChatController extends ChangeNotifier {
   bool get pending => _pending;
   bool get authorized => !_disposed && _authorized && _accessAllowed();
   bool get available => gateway.isAvailable;
+  AiChatDisclosure? get disclosure => gateway.disclosure;
+  bool get configured => available && disclosure?.isComplete == true;
+  bool get hasConsent => authorized && _consent?.matches(disclosure) == true;
+  bool get reportsAvailable => configured && gateway.reportsAvailable;
+  AiChatReportStatus reportStatus(String id) =>
+      _reportStatus[id] ?? AiChatReportStatus.idle;
+  String? reportError(String id) => _reportErrors[id];
   bool get conversationFull =>
       _messages.where((m) => m.role == AiChatRole.assistant).length >= maxTurns;
   bool get canSend =>
       authorized &&
-      available &&
+      configured &&
+      hasConsent &&
       !_pending &&
       !conversationFull &&
       _draft.trim().isNotEmpty &&
@@ -90,16 +105,19 @@ class AiChatController extends ChangeNotifier {
     final revision = session.state.sessionRevision;
     final allowed = _accessAllowed();
     final ownerChanged = uid != _uid || revision != _revision;
-    if (!ownerChanged && allowed == _authorized) return;
+    final policyChanged =
+        _consent != null && (!_consent!.matches(disclosure) || !configured);
+    if (!ownerChanged && allowed == _authorized && !policyChanged) return;
     _uid = uid;
     _revision = revision;
     _authorized = allowed;
-    if (ownerChanged || !allowed) _clear();
+    if (ownerChanged || !allowed || policyChanged) _clear(resetConsent: true);
     if (notify) notifyListeners();
   }
 
-  void _clear() {
+  void _clear({bool resetConsent = false}) {
     _epoch++;
+    if (resetConsent) _consent = null;
     _timeout?.cancel();
     _timeout = null;
     final waiting = _waiting;
@@ -113,6 +131,45 @@ class AiChatController extends ChangeNotifier {
     _error = null;
     _pending = false;
     _failed = null;
+    for (final timer in _reportTimers.values) {
+      timer.cancel();
+    }
+    for (final report in _reportWaiting.values) {
+      if (!report.isCompleted) {
+        report.completeError(const AiChatException(AiChatFailure.cancelled));
+      }
+    }
+    _reportTimers.clear();
+    _reportWaiting.clear();
+    _reportRequests.clear();
+    _reportStatus.clear();
+    _reportErrors.clear();
+  }
+
+  bool grantConsent(AiChatDisclosure reviewed) {
+    if (_disposed) return false;
+    _synchronize();
+    if (!authorized || !configured || !reviewed.matches(disclosure)) {
+      return false;
+    }
+    _consent = reviewed;
+    _error = null;
+    notifyListeners();
+    return true;
+  }
+
+  void withdrawConsent() {
+    if (_disposed) return;
+    _clear(resetConsent: true);
+    notifyListeners();
+  }
+
+  /// Stops local waiting only. A future adapter must handle transport separately.
+  void cancelReply() {
+    final waiting = _waiting;
+    if (!_disposed && waiting != null && !waiting.isCompleted) {
+      waiting.completeError(const AiChatException(AiChatFailure.cancelled));
+    }
   }
 
   void setDraft(String value) {
@@ -147,25 +204,28 @@ class AiChatController extends ChangeNotifier {
     return result;
   }
 
-  bool _current(int epoch, int attempt, String? uid, int revision) =>
+  bool _ownerCurrent(int epoch, String? uid, int revision) =>
       !_disposed &&
       _epoch == epoch &&
-      _attempt == attempt &&
       _uid == uid &&
       _revision == revision &&
       session.state.sessionRevision == revision &&
       session.user?.uid == uid &&
-      _accessAllowed();
+      _accessAllowed() &&
+      hasConsent;
 
-  Future<String> _reply(AiChatRequest request) {
-    final waiting = Completer<String>();
+  bool _current(int epoch, int attempt, String? uid, int revision) =>
+      _attempt == attempt && _ownerCurrent(epoch, uid, revision);
+
+  Future<AiChatReply> _reply(AiChatRequest request) {
+    final waiting = Completer<AiChatReply>();
     final timeout = Timer(requestTimeout, () {
       if (!waiting.isCompleted) waiting.completeError(TimeoutException('chat'));
     });
     _waiting = waiting;
     _timeout = timeout;
     unawaited(
-      Future<String>.sync(() => gateway.reply(request)).then<void>(
+      Future<AiChatReply>.sync(() => gateway.reply(request)).then<void>(
         (answer) {
           if (!waiting.isCompleted) waiting.complete(answer);
         },
@@ -192,12 +252,15 @@ class AiChatController extends ChangeNotifier {
     _synchronize();
     if (_pending || !authorized) return;
     final prompt = _draft.trim();
-    if (!available ||
+    if (!configured ||
+        !hasConsent ||
         prompt.isEmpty ||
         _draft.length > maxPromptLength ||
         conversationFull) {
-      _error = !available
+      _error = !configured
           ? aiChatErrorMessage(AiChatFailure.unavailable)
+          : !hasConsent
+          ? aiChatErrorMessage(AiChatFailure.consentRequired)
           : prompt.isEmpty
           ? 'Tulis pesan terlebih dahulu.'
           : _draft.length > maxPromptLength
@@ -213,6 +276,7 @@ class AiChatController extends ChangeNotifier {
             requestId: _newId(),
             conversationId: _conversationId,
             prompt: prompt,
+            disclosureVersion: _consent!.version,
             history: history,
           );
     if (_failed != null) {
@@ -232,22 +296,29 @@ class AiChatController extends ChangeNotifier {
     if (!_current(epoch, attempt, uid, revision)) return;
     try {
       final answer = await _reply(request);
+      _synchronize();
       if (!_current(epoch, attempt, uid, revision)) return;
-      if (answer.length > maxReplyLength) {
+      if (answer.text.length > maxReplyLength) {
         throw const AiChatException(AiChatFailure.outputTooLong);
       }
-      if (answer.trim().isEmpty) {
+      if (answer.text.trim().isEmpty ||
+          answer.requestId != request.requestId ||
+          answer.conversationId != request.conversationId ||
+          !RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(answer.responseId) ||
+          _messages.any((m) => m.id == answer.responseId)) {
         throw const AiChatException(AiChatFailure.invalidResponse);
       }
       _messages.add(
         AiChatMessage(
-          id: '${request.requestId}:answer',
+          id: answer.responseId,
+          requestId: request.requestId,
           role: AiChatRole.assistant,
-          text: answer.trim(),
+          text: answer.text.trim(),
         ),
       );
       _draft = '';
     } catch (failure) {
+      _synchronize();
       if (!_current(epoch, attempt, uid, revision)) return;
       _failed = request;
       _error = aiChatErrorMessage(
@@ -265,12 +336,105 @@ class AiChatController extends ChangeNotifier {
     }
   }
 
+  bool canReport(String responseId) =>
+      authorized &&
+      hasConsent &&
+      reportsAvailable &&
+      reportStatus(responseId) != AiChatReportStatus.pending &&
+      reportStatus(responseId) != AiChatReportStatus.sent &&
+      _messages.any(
+        (m) =>
+            m.id == responseId &&
+            m.role == AiChatRole.assistant &&
+            m.requestId != null,
+      );
+
+  Future<void> report(
+    String responseId, {
+    required AiChatReportReason? reason,
+    bool includeAnswer = false,
+  }) async {
+    if (_disposed) return;
+    _synchronize();
+    if (!canReport(responseId)) return;
+    if (reason == null) {
+      _reportStatus[responseId] = AiChatReportStatus.failed;
+      _reportErrors[responseId] = 'Pilih kategori laporan terlebih dahulu.';
+      notifyListeners();
+      return;
+    }
+    final message = _messages.firstWhere((m) => m.id == responseId);
+    final answer = includeAnswer ? message.text : null;
+    final previous = _reportRequests[responseId];
+    final request = previous?.reason == reason && previous?.answer == answer
+        ? previous!
+        : AiChatReport(
+            reportId: _newId(),
+            conversationId: _conversationId,
+            requestId: message.requestId!,
+            responseId: responseId,
+            disclosureVersion: _consent!.version,
+            reason: reason,
+            answer: answer,
+          );
+    _reportRequests[responseId] = request;
+    _reportStatus[responseId] = AiChatReportStatus.pending;
+    _reportErrors.remove(responseId);
+    final epoch = _epoch, uid = _uid, revision = _revision;
+    bool current() =>
+        _ownerCurrent(epoch, uid, revision) &&
+        identical(_reportRequests[responseId], request);
+    notifyListeners();
+    if (!current()) return;
+    final waiting = Completer<AiChatReportReceipt>();
+    final timer = Timer(requestTimeout, () {
+      if (!waiting.isCompleted) {
+        waiting.completeError(TimeoutException('report'));
+      }
+    });
+    _reportWaiting[responseId] = waiting;
+    _reportTimers[responseId] = timer;
+    unawaited(
+      Future<AiChatReportReceipt>.sync(() => gateway.report(request))
+          .then<void>(
+            (receipt) {
+              if (!waiting.isCompleted) waiting.complete(receipt);
+            },
+            onError: (Object error, StackTrace stack) {
+              if (!waiting.isCompleted) waiting.completeError(error, stack);
+            },
+          ),
+    );
+    try {
+      final receipt = await waiting.future;
+      _synchronize();
+      if (!current()) return;
+      if (receipt.reportId != request.reportId) {
+        throw const AiChatException(AiChatFailure.invalidResponse);
+      }
+      _reportStatus[responseId] = AiChatReportStatus.sent;
+    } catch (_) {
+      _synchronize();
+      if (!current()) return;
+      _reportStatus[responseId] = AiChatReportStatus.failed;
+      _reportErrors[responseId] =
+          'Penerimaan laporan belum terkonfirmasi. Anda dapat mencoba lagi.';
+    } finally {
+      timer.cancel();
+      if (current()) {
+        _reportWaiting.remove(responseId);
+        _reportTimers.remove(responseId);
+        notifyListeners();
+      }
+    }
+  }
+
   @override
   void dispose() {
     if (_disposed) return;
     session.removeListener(_sessionChanged);
     _disposed = true;
-    _clear();
+    _clear(resetConsent: true);
     super.dispose();
   }
 }

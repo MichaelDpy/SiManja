@@ -1,4 +1,5 @@
 import '../models/ai_chat_message.dart';
+import '../models/ai_chat_privacy.dart';
 
 enum AiChatFailure {
   unavailable,
@@ -8,6 +9,10 @@ enum AiChatFailure {
   outputTooLong,
   cancelled,
   unknown,
+  consentRequired,
+  unauthenticated,
+  forbidden,
+  rateLimited,
 }
 
 class AiChatException implements Exception {
@@ -17,7 +22,10 @@ class AiChatException implements Exception {
 
 abstract interface class AiChatGateway {
   bool get isAvailable;
-  Future<String> reply(AiChatRequest request);
+  AiChatDisclosure? get disclosure;
+  bool get reportsAvailable;
+  Future<AiChatReply> reply(AiChatRequest request);
+  Future<AiChatReportReceipt> report(AiChatReport report);
 }
 
 /// Honest production default. Never fabricates an answer or opens a connection.
@@ -26,7 +34,14 @@ class UnavailableAiChatGateway implements AiChatGateway {
   @override
   bool get isAvailable => false;
   @override
-  Future<String> reply(AiChatRequest request) async =>
+  AiChatDisclosure? get disclosure => null;
+  @override
+  bool get reportsAvailable => false;
+  @override
+  Future<AiChatReply> reply(AiChatRequest request) async =>
+      throw const AiChatException(AiChatFailure.unavailable);
+  @override
+  Future<AiChatReportReceipt> report(AiChatReport report) async =>
       throw const AiChatException(AiChatFailure.unavailable);
 }
 
@@ -45,4 +60,11 @@ String aiChatErrorMessage(AiChatFailure failure) => switch (failure) {
     'Permintaan tidak dilanjutkan. Draft tetap tersedia.',
   AiChatFailure.unknown =>
     'Pesan belum dapat diproses. Draft tetap tersedia; coba lagi.',
+  AiChatFailure.consentRequired =>
+    'Tinjau privasi dan berikan persetujuan sebelum mengirim.',
+  AiChatFailure.unauthenticated =>
+    'Sesi perlu diperiksa kembali. Silakan masuk ulang.',
+  AiChatFailure.forbidden => 'Akses asisten belum diizinkan untuk akun ini.',
+  AiChatFailure.rateLimited =>
+    'Batas penggunaan tercapai. Tunggu sebelum mencoba lagi.',
 };

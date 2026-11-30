@@ -5,9 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../core/session_controller.dart';
 import '../models/ai_chat_message.dart';
+import '../models/ai_chat_privacy.dart';
 import '../services/ai_chat_controller.dart';
 import '../services/ai_chat_gateway.dart';
 import '../widgets/session_scope.dart';
+import 'ai_chat_privacy_dialog.dart';
+import 'ai_chat_report_dialog.dart';
 
 /// C13 screen, ready for A17 to place inside an authenticated navigation flow.
 /// No route/MainShell change and no production AI transport are installed here.
@@ -28,6 +31,7 @@ class _AiChatPageState extends State<AiChatPage> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
+  final _bindingChanges = ValueNotifier<int>(0);
   AiChatController? _chat;
   bool _followOutput = true;
   int _messageCount = 0;
@@ -70,6 +74,11 @@ class _AiChatPageState extends State<AiChatPage> {
     _lastError = null;
     _input.clear();
     _followOutput = true;
+    // didUpdateWidget may run during build. Refresh open dialogs after the frame;
+    // the old controller is already disposed and cannot send in the meantime.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _bindingChanges.value++;
+    });
   }
 
   void _changed() {
@@ -109,6 +118,60 @@ class _AiChatPageState extends State<AiChatPage> {
     _followOutput = true;
     final chat = _chat;
     if (chat != null) unawaited(chat.send());
+  }
+
+  Future<void> _privacy() async {
+    final chat = _chat;
+    if (chat == null || !chat.authorized) return;
+    final conversation = chat.conversationId;
+    final disclosure = chat.disclosure;
+    final choice = await showDialog<AiChatPrivacyChoice>(
+      context: context,
+      builder: (_) => _boundDialog(chat, AiChatPrivacyDialog(chat: chat)),
+    );
+    if (!mounted ||
+        !identical(chat, _chat) ||
+        conversation != chat.conversationId ||
+        !chat.authorized) {
+      return;
+    }
+    if (choice == AiChatPrivacyChoice.withdraw) {
+      chat.withdrawConsent();
+    } else if (choice == AiChatPrivacyChoice.accept && disclosure != null) {
+      chat.grantConsent(disclosure);
+    }
+  }
+
+  Widget _boundDialog(AiChatController owner, Widget child) => AnimatedBuilder(
+    animation: _bindingChanges,
+    builder: (context, _) => identical(owner, _chat)
+        ? child
+        : AlertDialog(
+            title: const Text('Layanan asisten berubah'),
+            content: const Text(
+              'Tutup jendela ini dan tinjau kembali pengaturan layanan.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+  );
+
+  void _report(AiChatMessage message) {
+    final chat = _chat;
+    if (chat == null || !chat.authorized) return;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => _boundDialog(
+          chat,
+          AiChatReportDialog(chat: chat, responseId: message.id),
+        ),
+      ),
+    );
   }
 
   Future<void> _newConversation() async {
@@ -155,6 +218,7 @@ class _AiChatPageState extends State<AiChatPage> {
     _input.dispose();
     _focus.dispose();
     _scroll.dispose();
+    _bindingChanges.dispose();
     super.dispose();
   }
 
@@ -175,6 +239,11 @@ class _AiChatPageState extends State<AiChatPage> {
       appBar: AppBar(
         title: const Text('Asisten SIMANJA'),
         actions: [
+          IconButton(
+            tooltip: 'Privasi asisten',
+            onPressed: chat?.authorized == true ? _privacy : null,
+            icon: const Icon(Icons.privacy_tip_outlined),
+          ),
           IconButton(
             tooltip: 'Percakapan baru',
             onPressed: chat?.authorized == true ? _newConversation : null,
@@ -210,16 +279,29 @@ class _AiChatPageState extends State<AiChatPage> {
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             padding: const EdgeInsets.all(16),
                             children: [
-                              if (!chat.available)
+                              if (!chat.configured)
                                 _notice(
                                   title: 'Asisten AI belum terhubung',
                                   body: 'Layanan AI belum dikonfigurasi. Anda dapat menyiapkan draft; pesan belum akan dikirim.',
                                   icon: Icons.info_outline,
                                 ),
+                              if (chat.configured && !chat.hasConsent)
+                                _notice(
+                                  title: 'Persetujuan diperlukan',
+                                  body: 'Tinjau layanan dan penggunaan data sebelum mengirim pesan.',
+                                  icon: Icons.privacy_tip_outlined,
+                                  action: TextButton(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: colors.onSurface,
+                                    ),
+                                    onPressed: _privacy,
+                                    child: const Text('Tinjau privasi AI'),
+                                  ),
+                                ),
                               if (chat.messages.isEmpty) _empty(chat),
                               for (final message in chat.messages)
                                 _bubble(message),
-                              if (chat.pending)
+                              if (chat.pending) ...[
                                 Padding(
                                   padding: const EdgeInsets.all(12),
                                   child: Semantics(
@@ -241,6 +323,11 @@ class _AiChatPageState extends State<AiChatPage> {
                                     ),
                                   ),
                                 ),
+                                TextButton(
+                                  onPressed: chat.cancelReply,
+                                  child: const Text('Berhenti menunggu'),
+                                ),
+                              ],
                               if (chat.error != null)
                                 Semantics(
                                   liveRegion: true,
@@ -485,6 +572,19 @@ class _AiChatPageState extends State<AiChatPage> {
               ),
               const SizedBox(height: 8),
               SelectableText(message.text, style: TextStyle(color: color)),
+              if (!user) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: color),
+                  onPressed: () => _report(message),
+                  icon: const Icon(Icons.flag_outlined),
+                  label: Text(
+                    _chat?.reportStatus(message.id) == AiChatReportStatus.sent
+                        ? 'Laporan diterima'
+                        : 'Laporkan jawaban',
+                  ),
+                ),
+              ],
             ],
           ),
         ),

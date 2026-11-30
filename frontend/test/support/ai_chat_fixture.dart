@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:simanja/core/app_state.dart';
 import 'package:simanja/core/session_controller.dart';
 import 'package:simanja/models/ai_chat_message.dart';
+import 'package:simanja/models/ai_chat_privacy.dart';
 import 'package:simanja/services/ai_chat_gateway.dart';
 import 'package:simanja/services/auth_service.dart';
 
@@ -13,20 +14,60 @@ class ControlledAiChatGateway implements AiChatGateway {
   ControlledAiChatGateway({this.isAvailable = true});
   @override
   bool isAvailable;
-  final requests = <AiChatRequest>[];
-  final replies = <Completer<String>>[];
+  static const fixtureDisclosure = AiChatDisclosure(
+    version: 'fixture-v1',
+    provider: 'Fixture AI (hanya tes)',
+    model: 'fixture-model',
+    processing:
+        'Simulasi lokal tanpa jaringan; bukan informasi provider nyata.',
+    retention: 'Hanya RAM fixture selama tes.',
+    reportHandling: 'Fixture tes menerima laporan; tidak ada operator nyata.',
+  );
   @override
-  Future<String> reply(AiChatRequest request) {
+  AiChatDisclosure? disclosure = fixtureDisclosure;
+  @override
+  bool reportsAvailable = true;
+  final requests = <AiChatRequest>[];
+  final replies = <Completer<AiChatReply>>[];
+  final reports = <AiChatReport>[];
+  final reportReplies = <Completer<AiChatReportReceipt>>[];
+  @override
+  Future<AiChatReply> reply(AiChatRequest request) {
     requests.add(request);
-    final reply = Completer<String>();
+    final reply = Completer<AiChatReply>();
     replies.add(reply);
     return reply.future;
   }
 
-  void answer(int index, String text) => replies[index].complete(text);
+  void answer(int index, String text) => replies[index].complete(
+    AiChatReply(
+      requestId: requests[index].requestId,
+      conversationId: requests[index].conversationId,
+      responseId: 'fixture-answer-$index',
+      text: text,
+    ),
+  );
   void fail(int index, Object error) => replies[index].completeError(error);
+  @override
+  Future<AiChatReportReceipt> report(AiChatReport request) {
+    reports.add(request);
+    final reply = Completer<AiChatReportReceipt>();
+    reportReplies.add(reply);
+    return reply.future;
+  }
+
+  void acceptReport(int index) => reportReplies[index].complete(
+    AiChatReportReceipt(reportId: reports[index].reportId),
+  );
+  void failReport(int index, Object error) =>
+      reportReplies[index].completeError(error);
   void finish() {
     for (final reply in replies) {
+      if (!reply.isCompleted) {
+        reply.completeError(const AiChatException(AiChatFailure.cancelled));
+      }
+    }
+    for (final reply in reportReplies) {
       if (!reply.isCompleted) {
         reply.completeError(const AiChatException(AiChatFailure.cancelled));
       }
