@@ -80,6 +80,8 @@ async function main() {
       provider: new checkSdk.ReCaptchaV3Provider(appCheck.siteKey),
       isTokenAutoRefreshEnabled: true,
     });
+    // B2-20: inventaris SDK berubah (reCAPTCHA) → disclosure di halaman.
+    $('appcheck-active').hidden = false;
   } else if (appCheck.mode === 'missing') {
     $('appcheck-missing').hidden = false;
   }

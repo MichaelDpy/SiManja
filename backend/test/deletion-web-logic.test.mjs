@@ -213,6 +213,9 @@ test('B2-19: glue memasang App Check sebelum Auth/Functions, tanpa debug token, 
     assert.doesNotMatch(text, /FIREBASE_APPCHECK_DEBUG_TOKEN|getToken\(|console\.(log|info|debug)/, file);
   }
   assert.ok(read('hosting/account-deletion/index.html').includes('id="appcheck-missing"'));
+  // B2-20: reCAPTCHA diungkapkan saat App Check web aktif.
+  assert.match(read('hosting/account-deletion/index.html'), /id="appcheck-active"[^>]*hidden>[^<]*reCAPTCHA/);
+  assert.match(main, /\$\('appcheck-active'\)\.hidden = false/);
   const header = JSON.parse(read('firebase.json')).hosting.headers.flatMap((h) => h.headers)
     .find((h) => h.key === 'Content-Security-Policy').value;
   const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/

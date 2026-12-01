@@ -105,6 +105,38 @@ App ID berbeda untuk setiap platform, jadi siapkan file per target bila perlu. K
 - Flutter Web memakai `SIMANJA_APP_CHECK_WEB_SITE_KEY` (wajib bila Web dipakai di cloud).
 - **Belum diverifikasi di cloud:** registrasi app di App Check, SHA-256 untuk Play Integrity, site key, dan enforcement Firestore/Functions di Console menunggu project staging dan izin deploy (VALIDATION_BLOCKED). Firebase menyarankan reCAPTCHA Enterprise untuk integrasi baru; v3 dipakai agar sama dengan C11 sampai pemilik project memutuskan.
 
+### Inventaris target staging (B2-20, 1 Desember 2026)
+
+Diperiksa read-only dengan Firebase CLI milik anggota yang diundang ke project, tanpa deploy. Selalu pakai `--project simanja-staging` secara eksplisit: repo sengaja tidak punya `.firebaserc`, karena satu alias otomatis menjadi project aktif sehingga `firebase deploy` tanpa `--project` bisa mengenai staging.
+
+| Item | Staging (`simanja-staging`) | Lokal/emulator |
+| --- | --- | --- |
+| Aplikasi | 1 aplikasi Android, package `com.simanja.app`; belum ada aplikasi Web/iOS | — |
+| SHA fingerprint Android | **Belum ada** → Google Sign-In dan Play Integrity belum bisa dipakai | — |
+| Firestore | `(default)`, Native, Standard | Emulator demo |
+| Index | Sama dengan `firestore.indexes.json` (1 index `transactions`) | Sama |
+| Rules (perilaku) | Baca tanpa login ke `users/{id}`, `users/{id}/transactions`, `accountLifecycle/{id}`, `accountDeletionJobs/{id}` → 403 `PERMISSION_DENIED` | Tes rules emulator |
+| Rules (isi ruleset) | Belum dibandingkan dengan `firestore.rules` (CLI tidak menampilkan ruleset ter-deploy; cek di Console → Firestore → Rules) | — |
+| Functions | **Belum ada** yang di-deploy (butuh Blaze) | 3 callable + scheduler di emulator |
+| Hosting | Site `simanja-staging.web.app` ada, belum ada isi (404) | Hosting Emulator |
+| App Check | Tidak dapat dibaca lewat CLI; belum ada aplikasi yang terbukti terdaftar | Kebijakan diuji unit |
+
+Perintah read-only yang dipakai (dari `backend/`):
+
+```powershell
+npx firebase apps:list --project simanja-staging
+```
+
+```powershell
+npx firebase firestore:indexes --project simanja-staging
+```
+
+```powershell
+npx firebase functions:list --project simanja-staging
+```
+
+Langkah lanjutan yang butuh izin pemilik project (Michael) dan belum dilakukan: daftarkan SHA-256 (debug tiap laptop, upload, Play App Signing), daftarkan aplikasi di App Check (Play Integrity, lalu Web/reCAPTCHA bila web dipakai), aktifkan Blaze lalu deploy Functions dan Hosting, kemudian uji aplikasi sah lolos dan token App Check kosong/palsu ditolak di URL nyata.
+
 ### Signing rilis Android
 
 Build debug/profile memakai kunci debug lokal Android SDK. Build rilis (`flutter build apk --release` / `appbundle`) **hanya** memakai kunci rilis dari `frontend/android/key.properties`. Tanpa file itu, build rilis berhenti dengan pesan "memerlukan kunci rilis" dan tidak pernah memakai kunci debug.
@@ -167,7 +199,7 @@ Sumber kode: `backend/functions/src/deletion.js` (produsen), `frontend/lib/servi
 - **Status lintas restart (B2-15):** `DeletionStatusController` (`frontend/lib/core/deletion_status_controller.dart`, dibuat `SessionGate`) memuat status server setiap sesi/UID dimulai, saat aplikasi kembali aktif, setelah sinyal halaman hapus akun, dan berkala (30 detik selama requested/processing; retry bertahap s.d. 5 menit saat error). Data sesi dihentikan lewat hook C08 `suspendSessionData` hanya setelah server menjawab status beku, dan dibuka lagi (`resumeSessionData`) hanya setelah server menjawab `none`/`cancelled`; error/poll gagal mempertahankan status terakhir. Status beku terakhir yang dikonfirmasi server disimpan lokal per UID (`simanja_deletion_status.json` di direktori dukungan aplikasi: state, requestId, waktu) sehingga restart offline tetap terkunci. Selama beku, beranda diganti `DeletionLockPage` (batal bila requested, kirim ulang bila failed, perbarui, keluar); `completed` menampilkan tanda terima lalu "Selesai & keluar" menghapus catatan lokal dan signOut tanpa login ulang. Status terikat UID; jawaban untuk UID lama dibuang. Batas C08: suspend mengosongkan data RAM dan me-retire lease ekspor, bukan secure erase cache Firestore perangkat.
 - **Sesi tidak berlaku (B2-18):** `SessionController.validateSession` memuat ulang user Auth saat aplikasi kembali aktif (dibatasi 30 detik) dan saat callable status menolak token (`unauthenticated`). Hanya kode server `user-disabled`, `user-not-found`, `user-token-expired`/`invalid-user-token` yang mengakhiri sesi: akses data ditutup (`clearSession`), keluar lokal dari SDK, lalu halaman masuk menampilkan alasannya (`SessionEndReason`). Error jaringan tidak mengakhiri sesi dan tidak disebut dicabut (`offlineUncertain`). Sesi yang hilang dari SDK tanpa logout aplikasi diberi alasan umum "Sesi berakhir"; logout dari aplikasi tanpa pemberitahuan. Hasil pemeriksaan untuk UID lama dibuang (ABA). Batas: tidak membatalkan RPC yang sedang berjalan, tidak menghapus cache disk, dan bukan logout global perangkat lain; token yang dicabut tetap dapat dipakai sampai ditolak server (maks ±1 jam masa ID token).
 - **Jalur web (B2-16):** halaman Hosting `backend/hosting/account-deletion/` (lokal: Hosting Emulator port 5002, `/account-deletion/`). Alur terautentikasi: pemilik akun masuk dengan Firebase Auth yang sama (email/password atau Google), lalu halaman memanggil callable yang sama (`getAccountDeletionStatus`, `requestAccountDeletion`, `cancelAccountDeletion`); UID tidak pernah dikirim, status hanya untuk akun yang masuk. Kredensial salah dan akun tidak ada memberi pesan yang sama. Password dikosongkan setelah dikirim, tidak pernah masuk URL/storage/log; form `method=post`, DOM diisi lewat `textContent`. Cakupan, data yang ditahan, dan retensi (OPEN, C12) ditulis sama dengan aplikasi. Kontak dukungan dibaca dari `support.json` dan hanya tampil bila diisi — belum ada alamat resmi (BLOCKED, pemilik produk). Header `X-Frame-Options`/`Referrer-Policy`/`nosniff`/`no-store` dikonfigurasi di `firebase.json` tetapi tidak diterapkan Hosting Emulator; dibuktikan pada URL hosted di B2-17. Belum di-deploy. Logika: `deletion-web.js` (diuji di Node), glue browser: `main.js` (Firebase JS SDK 12.19.0 dari gstatic).
-- **Keamanan web (B2-17):** CSP ketat di header Hosting (`frame-ancestors 'none'`, tanpa `unsafe-inline`/`unsafe-eval`, tanpa localhost) plus meta CSP di halaman (berlaku juga di Hosting Emulator; menambah koneksi emulator 127.0.0.1). Uji negatif HTTP mentah ke callable: tanpa token/token palsu → `UNAUTHENTICATED`; permintaan lintas situs tanpa header Authorization (cookie tidak dipakai callable) tidak membawa identitas, jadi CSRF tidak berlaku; token basi (`auth_time` > 5 menit) → `requires-recent-login`; metode/JSON/payload invalid → 4xx dan `invalid-request-id` tanpa stack; replay (requestId sama/berbeda, paralel) tidak membuat proses kedua dan `uid` payload diabaikan. Penyalahgunaan login dibatasi throttling Firebase Auth; App Check: lihat bagian App Check per lingkungan. **URL hosted belum ada:** deploy butuh `firebase login`, project staging di `.firebaserc`, dan Blaze untuk Functions (VALIDATION_BLOCKED).
+- **Keamanan web (B2-17):** CSP ketat di header Hosting (`frame-ancestors 'none'`, tanpa `unsafe-inline`/`unsafe-eval`, tanpa localhost) plus meta CSP di halaman (berlaku juga di Hosting Emulator; menambah koneksi emulator 127.0.0.1). Uji negatif HTTP mentah ke callable: tanpa token/token palsu → `UNAUTHENTICATED`; permintaan lintas situs tanpa header Authorization (cookie tidak dipakai callable) tidak membawa identitas, jadi CSRF tidak berlaku; token basi (`auth_time` > 5 menit) → `requires-recent-login`; metode/JSON/payload invalid → 4xx dan `invalid-request-id` tanpa stack; replay (requestId sama/berbeda, paralel) tidak membuat proses kedua dan `uid` payload diabaikan. Penyalahgunaan login dibatasi throttling Firebase Auth; App Check: lihat bagian App Check per lingkungan. **URL hosted belum ada:** deploy butuh izin pemilik project, `--project simanja-staging`, dan Blaze untuk Functions (VALIDATION_BLOCKED; inventaris staging B2-20).
 - **Region/target:** `us-central1` sementara sampai region R00 diputuskan; client dan server memakai konstanta yang sama. Hanya diuji di emulator; deploy membutuhkan Blaze dan target project.
 
 ## Schema dan perilaku penyimpanan
