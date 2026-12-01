@@ -3,9 +3,9 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
+    // B2-21: tanpa plugin google-services. Sumber config Firebase satu-satunya
+    // adalah --dart-define per lingkungan (B01/B2-05); google-services.json
+    // tidak di Git, dan plugin itu menggagalkan build bila file tidak ada.
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -76,14 +76,25 @@ android {
     }
 }
 
-// Gagal sebelum pekerjaan build dimulai bila artefak rilis diminta tanpa kunci.
+// Gagal sebelum pekerjaan build dimulai bila artefak rilis tidak memenuhi
+// syarat: target API Play dulu, lalu kunci rilis (tanpa fallback debug).
 gradle.taskGraph.whenReady {
-    if (!hasReleaseKeystore) {
-        val releaseTask = allTasks.firstOrNull { task ->
-            task.project == project &&
-                Regex("^(assemble|bundle|package|sign)Release(Bundle)?$").matches(task.name)
+    val releaseTask = allTasks.firstOrNull { task ->
+        task.project == project &&
+            Regex("^(assemble|bundle|package|sign)Release(Bundle)?$").matches(task.name)
+    }
+    if (releaseTask != null) {
+        // B2-21: Google Play mewajibkan target API 36 sejak 31 Agustus 2026.
+        // Mencegah rilis diam-diam turun target bila SDK Flutter berganti.
+        val minPlayTargetSdk = 36
+        val targetSdkValue = android.defaultConfig.targetSdk ?: 0
+        if (targetSdkValue < minPlayTargetSdk) {
+            throw GradleException(
+                "Build rilis (${releaseTask.name}): targetSdk $targetSdkValue di bawah " +
+                    "syarat Google Play ($minPlayTargetSdk).",
+            )
         }
-        if (releaseTask != null) {
+        if (!hasReleaseKeystore) {
             throw GradleException(
                 "Build rilis (${releaseTask.name}) memerlukan kunci rilis. " +
                     "Buat android/key.properties sesuai README bagian Signing rilis Android. " +

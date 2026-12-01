@@ -152,6 +152,24 @@ keyPassword=...
 
 `key.properties`, `*.jks`, `*.keystore`, dan `*.p12` diabaikan Git. Jangan mengirim keystore atau password lewat chat, PR, atau file bersama. Fingerprint SHA-1/SHA-256 sertifikat (bukan rahasia) didaftarkan ke Firebase/Google untuk login Google: kunci debug setiap laptop berbeda, sedangkan fingerprint kunci rilis dan Play App Signing dicatat saat kunci tersebut tersedia.
 
+**Input kandidat rilis Android (B2-21, 1 Desember 2026):**
+
+| Input | Nilai | Sumber |
+| --- | --- | --- |
+| Package / applicationId | `com.simanja.app` | `android/app/build.gradle.kts` (B02) |
+| Nama di launcher | `SIMANJA` | `AndroidManifest.xml` |
+| Versi | `1.0.0+1` (versionName+versionCode) | `pubspec.yaml`; naikkan `+N` untuk setiap unggahan Play |
+| minSdk / targetSdk / compileSdk | 24 / 36 / 36 | Default Flutter 3.47.2; rilis gagal bila targetSdk < 36 (syarat Google Play sejak 31 Agustus 2026) |
+| Toolchain native | AGP 9.1.0, NDK 28.2 (16 KB default), Gradle 9.3.1 | `settings.gradle.kts`, Flutter SDK |
+| Config Firebase | `--dart-define-from-file=config/firebase.production.json` (dibuat lokal dari contoh, diabaikan Git) | Satu-satunya sumber; plugin `google-services` dihapus karena menggagalkan build tanpa `google-services.json` dan menjadi sumber kedua |
+| Signing | `android/key.properties` + keystore di luar Git | Tanpa itu rilis berhenti; tidak ada fallback debug |
+
+Fingerprint yang harus didaftarkan terpisah ke Firebase (login Google, Play Integrity): (1) kunci debug tiap laptop, (2) **upload key** milik pemilik rilis, (3) **Play App Signing** dari Play Console setelah aplikasi dibuat. Ketiganya berbeda dan tidak boleh tertukar.
+
+Izin di manifest gabungan (semua izin normal, tanpa dialog runtime): `INTERNET` dan `ACCESS_NETWORK_STATE` (Firebase Auth/Firestore), `WAKE_LOCK` (reCAPTCHA/App Check), `USE_BIOMETRIC` dan `USE_FINGERPRINT` (dependensi transitif `androidx.biometric`; aplikasi tidak memakai biometrik), `c2dm.RECEIVE` dan `READ_GSERVICES` (`firebase-iid`/cloud-messaging yang dibawa SDK Cloud Functions; aplikasi tidak mengirim push). Izin SDK tidak dicabut tanpa uji perangkat; keputusan menghapusnya (`tools:node="remove"`) dan isi formulir Data safety menunggu pemilik produk.
+
+Verifikasi 16 KB pada APK debug: `zipalign -c -P 16 4` lulus, segmen LOAD library arm64/x86_64 ber-align 2^14–2^16. AAB rilis dicek ulang di B2-22 (`bundletool dump config` → `PAGE_ALIGNMENT_16K`).
+
 Konfigurasi client tidak memerlukan service-account/private key. Password dikelola Firebase Auth dan tidak disimpan pada dokumen Firestore. Jangan memasukkan token CLI atau private credential ke repository.
 
 Rules lokal tidak otomatis berlaku di cloud. Setelah pengguna benar-benar memilih project tujuan, deploy rules dilakukan dari `backend/` menggunakan `npx.cmd firebase deploy --only firestore:rules --project ID_PROJECT_YANG_DIPILIH`. Ganti placeholder dengan ID yang telah diperiksa; perintah ini **belum dijalankan** pada pekerjaan ini. Rujukan: [deploy Firebase Security Rules](https://firebase.google.com/docs/rules/manage-deploy).
