@@ -269,6 +269,50 @@ abstract final class AuthErrorCodes {
   static const unlinkLockout = 'unlink-would-lockout';
 }
 
+/// B2-18: alasan sesi berakhir tanpa logout dari aplikasi, ditampilkan di
+/// halaman masuk. SDK tidak membedakan token kedaluwarsa dan dicabut.
+enum SessionEndReason {
+  /// Server: akun dinonaktifkan (`user-disabled`).
+  disabled,
+
+  /// Server: akun Auth tidak ada lagi (`user-not-found`), mis. sudah dihapus.
+  deleted,
+
+  /// Server menolak token sesi (`user-token-expired`/`invalid-user-token`).
+  expired,
+
+  /// Sesi hilang dari SDK tanpa logout aplikasi; penyebab tidak diketahui.
+  ended,
+}
+
+/// Error yang membuktikan sesi tidak berlaku lagi menurut server. Error lain
+/// (termasuk jaringan) bukan bukti dan tidak boleh mengakhiri sesi.
+SessionEndReason? definitiveSessionEnd(Object error) {
+  if (error is! FirebaseAuthException) return null;
+  return switch (error.code) {
+    'user-disabled' => SessionEndReason.disabled,
+    'user-not-found' => SessionEndReason.deleted,
+    'user-token-expired' || 'invalid-user-token' => SessionEndReason.expired,
+    _ => null,
+  };
+}
+
+/// Server tidak terjangkau: status sesi tidak diketahui, bukan dicabut.
+bool isOfflineAuthError(Object error) =>
+    error is FirebaseAuthException &&
+    (error.code == 'network-request-failed' || error.code == 'unavailable');
+
+String sessionEndMessage(SessionEndReason reason) => switch (reason) {
+  SessionEndReason.disabled =>
+    'Akun ini dinonaktifkan, jadi kamu dikeluarkan dari aplikasi. '
+        'Hubungi pengelola aplikasi untuk bantuan.',
+  SessionEndReason.deleted =>
+    'Akun ini sudah tidak ada, jadi kamu dikeluarkan dari aplikasi.',
+  SessionEndReason.expired =>
+    'Sesi kamu sudah berakhir atau dicabut. Silakan masuk kembali.',
+  SessionEndReason.ended => 'Sesi kamu berakhir. Silakan masuk kembali.',
+};
+
 class AuthService implements AuthGateway {
   AuthService(this._auth, {GoogleIdTokenSource? google})
     : _google =

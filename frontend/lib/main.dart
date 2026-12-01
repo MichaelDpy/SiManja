@@ -92,7 +92,12 @@ class _SimanjaAppState extends State<SimanjaApp> {
   Route<void> _route(RouteSettings settings) {
     final page = switch (settings.name) {
       '/intro' => const IntroPage(),
-      '/login' => LoginPage(auth: widget.auth),
+      '/login' => LoginPage(
+        auth: widget.auth,
+        sessionEnd: settings.arguments is SessionEndReason
+            ? settings.arguments as SessionEndReason
+            : null,
+      ),
       '/home' => SessionGate(auth: widget.auth),
       '/session' => SessionGate(
         auth: widget.auth,

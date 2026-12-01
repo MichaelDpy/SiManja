@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
@@ -94,7 +96,11 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _deletion?.appResumed();
+    if (state == AppLifecycleState.resumed) {
+      _deletion?.appResumed();
+      // B2-18: akun dinonaktifkan/dihapus/token dicabut ketahuan saat kembali.
+      unawaited(_session?.validateSession());
+    }
   }
 
   void _deletionChanged() {
@@ -121,8 +127,14 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
         if (!mounted) return;
         _navigationQueued = false;
         // Tutup juga dialog/form yang masih membawa data UID sebelumnya.
-        final target = _session!.user == null ? '/login' : '/home';
-        Navigator.of(context).pushNamedAndRemoveUntil(target, (_) => false);
+        final session = _session!;
+        final target = session.user == null ? '/login' : '/home';
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          target,
+          (_) => false,
+          // B2-18: halaman masuk menjelaskan sesi yang berakhir sendiri.
+          arguments: session.user == null ? session.endReason : null,
+        );
       });
     }
     _lastUid = nextUid;
@@ -211,7 +223,7 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     if (session.user == null) {
       return widget.showIntroWhenSignedOut
           ? const IntroPage()
-          : LoginPage(auth: session.auth);
+          : LoginPage(auth: session.auth, sessionEnd: session.endReason);
     }
     final deletion = _deletion;
     if (deletion != null && deletion.locked) {

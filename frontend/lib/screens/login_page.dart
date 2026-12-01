@@ -7,8 +7,11 @@ import '../core/theme.dart';
 import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.auth});
+  const LoginPage({super.key, this.auth, this.sessionEnd});
   final AuthGateway? auth;
+
+  /// B2-18: alasan sesi sebelumnya berakhir tanpa logout (bila ada).
+  final SessionEndReason? sessionEnd;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -151,6 +154,11 @@ class _LoginPageState extends State<LoginPage> {
                   'Masukkan email dan password untuk melanjutkan.',
                   style: GoogleFonts.lato(fontSize: 13, height: 1.5),
                 ),
+
+                if (widget.sessionEnd != null) ...[
+                  const SizedBox(height: 16),
+                  _SessionEndNotice(reason: widget.sessionEnd!),
+                ],
 
                 const SizedBox(height: 28),
 
@@ -361,6 +369,46 @@ class _LoginPageState extends State<LoginPage> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pemberitahuan sesi berakhir; teks dari [sessionEndMessage].
+class _SessionEndNotice extends StatelessWidget {
+  const _SessionEndNotice({required this.reason});
+  final SessionEndReason reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('login-session-ended'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.tertiaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, color: colors.onTertiaryContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                sessionEndMessage(reason),
+                style: GoogleFonts.lato(
+                  color: colors.onTertiaryContainer,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

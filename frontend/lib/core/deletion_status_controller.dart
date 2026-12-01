@@ -132,6 +132,11 @@ class DeletionStatusController extends ChangeNotifier {
       _failures++;
       _serverRetryDelay = e is AccountDeletionException ? e.retryAfter : null;
       error = accountDeletionErrorMessage(e);
+      // B2-18: layanan menolak token → minta Auth memastikan sesi masih
+      // berlaku. Penolakan ini sendiri bukan bukti akun dicabut.
+      if (e is AccountDeletionException && e.code == 'unauthenticated') {
+        unawaited(session.validateSession(force: true));
+      }
     } finally {
       if (_isCurrent(generation, uid)) {
         loading = false;
