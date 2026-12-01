@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:simanja/core/app_state.dart';
 import 'package:simanja/core/theme.dart';
 import 'package:simanja/main.dart';
+import 'package:simanja/screens/account_deletion_page.dart';
 import 'package:simanja/screens/account_security_page.dart';
 import 'package:simanja/screens/privacy_page.dart';
 import 'package:simanja/screens/ai_chat_page.dart';
@@ -154,6 +155,68 @@ void main() {
     expect(find.text('SIMANJA'), findsWidgets);
   });
 
+  // A1-19: pintu Profil → Hapus Akun memakai route B2-14 yang sama.
+  testWidgets('Profil membuka Hapus Akun dan Back kembali ke Profil', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    final nameField = find.byKey(const Key('profile-name'));
+    await tester.enterText(nameField, 'Draft sebelum hapus akun');
+    await tapEntry(tester, 'profile-delete-account');
+
+    expect(find.byType(AccountDeletionPage), findsOneWidget);
+    expect(
+      ModalRoute.of(tester.element(find.byType(AccountDeletionPage)))
+          ?.settings
+          .name,
+      '/account-deletion',
+    );
+    // Aksi kirim tetap terkunci sampai pengguna mencentang pernyataan.
+    expect(find.text('Hapus Akun'), findsWidgets);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountDeletionPage), findsNothing);
+    expect(find.byKey(const Key('profile-delete-account')), findsOneWidget);
+    expect(find.text('Draft sebelum hapus akun'), findsOneWidget);
+  });
+
+  testWidgets('ganti akun saat Hapus Akun terbuka menutup halaman lama', (
+    tester,
+  ) async {
+    final auth = await openProfile(tester);
+    await tapEntry(tester, 'profile-delete-account');
+    expect(find.byType(AccountDeletionPage), findsOneWidget);
+
+    auth.emit(
+      const SessionUser(
+        'B',
+        'b@example.com',
+        emailVerified: true,
+        providerIds: [passwordProviderId],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountDeletionPage), findsNothing);
+    expect(find.text('a@example.com'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountDeletionPage), findsNothing);
+  });
+
+  testWidgets('logout saat Hapus Akun terbuka tidak menyisakan halaman', (
+    tester,
+  ) async {
+    final auth = await openProfile(tester);
+    await tapEntry(tester, 'profile-delete-account');
+    await auth.signOut();
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountDeletionPage), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountDeletionPage), findsNothing);
+  });
+
   testWidgets('ganti akun saat Keamanan Akun terbuka menutup halaman lama', (
     tester,
   ) async {
@@ -212,6 +275,13 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('bukan penghapusan aman'), findsOneWidget);
+        // A1-19: hapus akun tersedia lewat Profil, dengan batas cakupan jujur.
+        expect(find.textContaining('Profil → Hapus Akun'), findsOneWidget);
+        expect(
+          find.textContaining('file CSV yang sudah dibagikan'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('belum ditetapkan'), findsOneWidget);
         expect(
           find.byKey(const Key('privacy-contact-pending')),
           findsOneWidget,
@@ -223,6 +293,8 @@ void main() {
           'Hubungi tim',
           'end-to-end',
           'E2EE',
+          'belum dapat dilakukan',
+          '(B14)',
         ]) {
           expect(find.textContaining(claim), findsNothing, reason: claim);
         }

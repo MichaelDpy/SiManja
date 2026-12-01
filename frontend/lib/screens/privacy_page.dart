@@ -111,9 +111,16 @@ class PrivacyPage extends StatelessWidget {
                   icon: Icons.delete_outline,
                   title: 'Hapus Akun',
                   detail:
-                      'Hapus akun beserta datanya belum dapat dilakukan dari '
-                      'aplikasi. Fitur ini sedang disiapkan dan akan muncul '
-                      'di sini setelah tersedia.',
+                      'Ajukan dari Profil → Hapus Akun (perlu masuk ulang). '
+                      'Transaksi, profil, dan akun masuk dihapus dari server '
+                      'secara otomatis; pembatalan hanya bisa sebelum proses '
+                      'dimulai dan data yang sudah terhapus tidak dapat '
+                      'dipulihkan. Foto profil lokal, file CSV yang sudah '
+                      'dibagikan, dan data di perangkat lain tidak ikut '
+                      'terhapus. Catatan minimum penghapusan (ID permintaan, '
+                      'status, dan waktu, tanpa nama atau email) disimpan '
+                      'untuk mencegah data muncul kembali; batas waktunya '
+                      'belum ditetapkan.',
                 ),
               ],
             ),
@@ -174,8 +181,9 @@ class PrivacyPage extends StatelessWidget {
                     style: tt.bodyMedium,
                   ),
                   const SizedBox(height: 12),
-                  // A17: URL dukungan — owner B14 perlu mempublikasikan
-                  // sebelum klaim ini dapat diverifikasi publik.
+                  // A17/A1-19: URL web hapus akun & kebijakan menunggu deploy
+                  // Hosting (B2-17 VALIDATION_BLOCKED); jangan tampilkan URL
+                  // yang belum dapat diakses publik.
                   Row(
                     children: [
                       Icon(
@@ -186,8 +194,8 @@ class PrivacyPage extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Policy URL belum dipublikasikan. '
-                          'Tersedia setelah hosting aktif (B14).',
+                          'Halaman web hapus akun dan kebijakan privasi '
+                          'belum dipublikasikan.',
                           style: GoogleFonts.lato(
                             color: AppColors.textMuted,
                             fontSize: 11,

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/app_state.dart';
+import '../core/session_controller.dart';
 import '../core/theme.dart';
 import '../models/user_profile.dart';
 import '../models/record_version.dart';
@@ -347,6 +348,24 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  /// Sesi yang boleh membuka halaman akun (chat, hapus akun): UID Auth,
+  /// UID sesi dan UID data sama, tidak sedang memeriksa/keluar, dan data
+  /// tidak dibekukan. Selain itu ketukan diabaikan.
+  SessionController? _usableSession() {
+    final session = SessionScope.maybeOf(context);
+    if (session == null ||
+        session.user == null ||
+        session.error != null ||
+        session.auth.currentUser?.uid != session.user?.uid ||
+        session.state.sessionUid != session.user?.uid ||
+        session.checking ||
+        session.signingOut ||
+        session.state.dataAccessSuspended) {
+      return null;
+    }
+    return session;
+  }
+
   Future<void> _logout() async {
     if (_isLoggingOut) return;
     setState(() => _isLoggingOut = true);
@@ -679,18 +698,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
-                        final session = SessionScope.maybeOf(context);
-                        if (session == null ||
-                            session.user == null ||
-                            session.error != null ||
-                            session.auth.currentUser?.uid !=
-                                session.user?.uid ||
-                            session.state.sessionUid != session.user?.uid ||
-                            session.checking ||
-                            session.signingOut ||
-                            session.state.dataAccessSuspended) {
-                          return;
-                        }
+                        final session = _usableSession();
+                        if (session == null) return;
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => AiChatPage(session: session),
@@ -709,6 +718,26 @@ class _ProfilePageState extends State<ProfilePage> {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () =>
                           Navigator.of(context).pushNamed('/account-security'),
+                    ),
+                    const Divider(height: 1),
+                    // A1-19: pintu langsung ke halaman B2-14. Status, kunci
+                    // lintas restart dan penutupan saat sesi berganti tetap
+                    // milik AccountDeletionPage/SessionGate (B2-14/B2-15).
+                    ListTile(
+                      key: const Key('profile-delete-account'),
+                      leading: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.expense,
+                      ),
+                      title: const Text('Hapus Akun'),
+                      subtitle: const Text(
+                        'Minta penghapusan akun dan data di server',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        if (_usableSession() == null) return;
+                        Navigator.of(context).pushNamed('/account-deletion');
+                      },
                     ),
                     const Divider(height: 1),
                     ListTile(
