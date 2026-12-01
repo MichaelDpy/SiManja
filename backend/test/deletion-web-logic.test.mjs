@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  allowedActions, createDeletionFlow, describeStatus, errorMessage, newRequestId,
+  APP_CHECK_UNCONFIGURED, allowedActions, appCheckPlan, createDeletionFlow,
+  describeStatus, errorMessage, newRequestId,
 } from '../hosting/account-deletion/deletion-web.js';
 
 test('C11: hosted account flow has safe quota/kill-switch messages', () => {
@@ -170,4 +171,58 @@ test('B2-17: CSP header produksi + meta lokal ketat (tanpa unsafe-*, anti-framin
   assert.ok(header.includes("frame-ancestors 'none'"));
   // Produksi tidak mengizinkan koneksi ke localhost (hanya meta untuk emulator).
   assert.doesNotMatch(header, /127\.0\.0\.1|localhost/);
+});
+
+// ── B2-19: App Check halaman web ─────────────────────────────────────────
+test('B2-19: rencana App Check per lingkungan (emulator / reCAPTCHA v3 / belum dikonfigurasi)', () => {
+  assert.equal(appCheckPlan({ local: true, config: { siteKey: 'x'.repeat(40) } }).mode, 'emulator');
+  const key = '6Lc_abcdefghijklmnopqrstuvwxyz0123456789';
+  assert.deepEqual({ ...appCheckPlan({ local: false, config: { siteKey: ` ${key} ` } }) },
+    { mode: 'recaptcha-v3', siteKey: key });
+  for (const config of [null, {}, { siteKey: '' }, { siteKey: 'pendek' }, { siteKey: 42 },
+    { siteKey: 'kunci dengan spasi yang cukup panjang sekali' }, { siteKey: '<script>alert(1)</script>xxxxxxxx' },
+    { siteKey: 'x'.repeat(201) }, { debugToken: 'apa-saja' }]) {
+    assert.equal(appCheckPlan({ local: false, config }).mode, 'missing', JSON.stringify(config));
+  }
+});
+
+test('B2-19: tanpa konfigurasi App Check → pesan jujur, bukan pesan sesi/login', async () => {
+  const message = errorMessage({ code: APP_CHECK_UNCONFIGURED });
+  assert.match(message, /belum dikonfigurasi/);
+  assert.doesNotMatch(message, /Sesi berakhir|password/i);
+  // Adapter glue melempar error ini tanpa memanggil server; flow meneruskan pesannya.
+  const api = fakeApi();
+  api.failNext = Object.assign(new Error(APP_CHECK_UNCONFIGURED), { code: APP_CHECK_UNCONFIGURED });
+  const result = await createDeletionFlow(api).refresh();
+  assert.equal(result.ok, false);
+  assert.equal(result.message, message);
+});
+
+test('B2-19: glue memasang App Check sebelum Auth/Functions, tanpa debug token, CSP reCAPTCHA', () => {
+  const main = read('hosting/account-deletion/main.js');
+  const init = main.indexOf('initializeAppCheck(');
+  assert.ok(init > 0, 'initializeAppCheck dipanggil');
+  assert.ok(init < main.indexOf('getAuth('), 'sebelum getAuth');
+  assert.ok(init < main.indexOf('getFunctions('), 'sebelum getFunctions');
+  assert.ok(main.indexOf('initializeApp(') < init, 'setelah initializeApp');
+  assert.match(main, /ReCaptchaV3Provider\(appCheck\.siteKey\)/);
+  assert.match(main, /isTokenAutoRefreshEnabled: true/);
+  assert.match(main, /if \(appCheck\.mode === 'missing'\) \{\s*throw/);
+  for (const file of ['main.js', 'deletion-web.js', 'index.html']) {
+    const text = read(`hosting/account-deletion/${file}`);
+    assert.doesNotMatch(text, /FIREBASE_APPCHECK_DEBUG_TOKEN|getToken\(|console\.(log|info|debug)/, file);
+  }
+  assert.ok(read('hosting/account-deletion/index.html').includes('id="appcheck-missing"'));
+  const header = JSON.parse(read('firebase.json')).hosting.headers.flatMap((h) => h.headers)
+    .find((h) => h.key === 'Content-Security-Policy').value;
+  const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/
+    .exec(read('hosting/account-deletion/index.html'))[1];
+  for (const policy of [header, meta]) {
+    const directive = (name) => policy.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? '';
+    assert.ok(directive('script-src').includes('https://www.google.com/recaptcha/'));
+    assert.ok(directive('script-src').includes('https://www.gstatic.com/recaptcha/'));
+    assert.ok(directive('frame-src').includes('https://www.google.com/recaptcha/'));
+    assert.ok(directive('frame-src').includes('https://recaptcha.google.com/recaptcha/'));
+    assert.ok(directive('connect-src').includes('https://www.google.com/recaptcha/'));
+  }
 });

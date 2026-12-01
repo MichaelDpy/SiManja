@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <!-- Header CSP produksi ada di firebase.json (termasuk frame-ancestors);
        meta ini juga berlaku di Hosting Emulator yang tidak menerapkan headers. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app http://127.0.0.1:9099 http://127.0.0.1:5001; frame-src https://*.firebaseapp.com https://*.web.app https://accounts.google.com; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app https://www.google.com/recaptcha/ http://127.0.0.1:9099 http://127.0.0.1:5001; frame-src https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Hapus Akun SIMANJA</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="main.js"></script>
@@ -81,6 +81,9 @@
       <button id="signout" type="button" class="link">Keluar</button>
     </section>
 
+    <p id="appcheck-missing" class="hint" role="status" hidden>Verifikasi aplikasi
+      untuk halaman ini belum dikonfigurasi. Kamu tetap dapat membaca informasi di
+      atas; permintaan hapus akun dikirim dari aplikasi Android.</p>
     <p id="message" role="alert" aria-live="assertive"></p>
 
     <section id="support" aria-labelledby="support-title" hidden>

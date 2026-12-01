@@ -16,6 +16,27 @@ export function newRequestId(random = globalThis.crypto) {
   return `req_${Array.from(bytes, (b) => REQUEST_ID_ALPHABET[b % REQUEST_ID_ALPHABET.length]).join('')}`;
 }
 
+const SITE_KEY = /^[A-Za-z0-9_-]{20,200}$/;
+
+/**
+ * B2-19: rencana App Check halaman web, selaras AppCheckPolicy Flutter (C11).
+ * - emulator lokal (demo): tanpa App Check; callable demo tidak menegakkan.
+ * - cloud + site key reCAPTCHA v3 valid: App Check dipasang sebelum callable.
+ * - cloud tanpa site key: `missing` — callable tidak dipanggil (server
+ *   menegakkan App Check), halaman menjelaskan alih-alih pesan login palsu.
+ * Tidak ada mode debug web dan tidak ada token yang dibaca/disimpan.
+ */
+export function appCheckPlan({ local, config }) {
+  if (local) return Object.freeze({ mode: 'emulator' });
+  const siteKey = typeof config?.siteKey === 'string' ? config.siteKey.trim() : '';
+  return SITE_KEY.test(siteKey)
+    ? Object.freeze({ mode: 'recaptcha-v3', siteKey })
+    : Object.freeze({ mode: 'missing' });
+}
+
+/** Error lokal saat App Check web belum dikonfigurasi (tanpa panggilan server). */
+export const APP_CHECK_UNCONFIGURED = 'app-check-unconfigured';
+
 /** Pesan Indonesia; tidak membedakan "email tidak terdaftar" vs "password salah". */
 export function errorMessage(error) {
   const code = String(error?.code ?? '').replace(/^(auth|functions)\//, '');
@@ -27,6 +48,10 @@ export function errorMessage(error) {
       : 'Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.';
   }
   switch (reason ?? code) {
+    case APP_CHECK_UNCONFIGURED:
+      return 'Verifikasi aplikasi untuk halaman web belum dikonfigurasi, jadi '
+        + 'permintaan belum dapat dikirim dari sini. Gunakan aplikasi Android '
+        + '(Profil → Hapus Akun).';
     case 'usage-disabled':
       return 'Permintaan hapus akun sedang dijeda. Status dan pembatalan tetap tersedia.';
     case 'usage-store-unavailable':

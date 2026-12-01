@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:simanja/core/app_check_policy.dart';
 import 'package:simanja/core/firebase_environment.dart';
 
 /// B2-05: file contoh config tetap contoh — tanpa kredensial asli, hanya
@@ -17,6 +18,8 @@ void main() {
     'FIREBASE_IOS_BUNDLE_ID',
     'FIREBASE_EMULATOR_HOST',
     'GOOGLE_SERVER_CLIENT_ID',
+    'SIMANJA_APP_CHECK_DEBUG',
+    'SIMANJA_APP_CHECK_WEB_SITE_KEY',
   };
 
   Map<String, Object?> read(String env) =>
@@ -76,4 +79,29 @@ void main() {
     expect(ignore, contains('key.properties'));
     expect(ignore, contains('*.jks'));
   });
+
+  // B2-19: contoh tidak pernah membawa provider debug App Check ke production
+  // dan nilainya dapat dipakai AppCheckPolicy (C11) apa adanya.
+  test(
+    'contoh App Check: debug hanya opsional di staging, tidak di production',
+    () {
+      for (final env in ['dev', 'staging', 'production']) {
+        final values = read(env);
+        final debug = '${values['SIMANJA_APP_CHECK_DEBUG'] ?? 'false'}';
+        expect(debug, 'false', reason: env);
+        final environment = FirebaseEnvironment.values.byName(env);
+        final policy = AppCheckPolicy.resolve(
+          environment: environment,
+          platform: FirebaseAppPlatform.android,
+          releaseBuild: env == 'production',
+          debugProvider: debug,
+          webSiteKey: '${values['SIMANJA_APP_CHECK_WEB_SITE_KEY'] ?? ''}',
+        );
+        expect(
+          policy.mode,
+          env == 'dev' ? AppCheckMode.localEmulator : AppCheckMode.attested,
+        );
+      }
+    },
+  );
 }

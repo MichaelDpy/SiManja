@@ -2,7 +2,8 @@
 // Tidak membaca/menulis token atau password ke URL, storage, atau log; DOM
 // diisi lewat textContent saja.
 import {
-  allowedActions, createDeletionFlow, describeStatus, errorMessage,
+  APP_CHECK_UNCONFIGURED, allowedActions, appCheckPlan, createDeletionFlow,
+  describeStatus, errorMessage,
 } from './deletion-web.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.19.0';
@@ -19,6 +20,15 @@ async function loadConfig() {
   } catch { /* lanjut ke fallback */ }
   if (LOCAL) return { projectId: 'demo-simanja', apiKey: 'demo-api-key', authDomain: location.host };
   throw new Error('config-unavailable');
+}
+
+/** Site key reCAPTCHA v3 publik (bukan rahasia); file opsional per deploy. */
+async function loadAppCheckConfig() {
+  try {
+    const response = await fetch('app-check.json', { cache: 'no-store' });
+    if (response.ok) return await response.json();
+  } catch { /* belum dikonfigurasi */ }
+  return null;
 }
 
 async function loadSupport() {
@@ -54,12 +64,25 @@ function say(text) {
 
 async function main() {
   void loadSupport();
-  const [app, authSdk, fnSdk] = await Promise.all([
+  const [app, authSdk, fnSdk, config, appCheckConfig] = await Promise.all([
     import(`${SDK}/firebase-app.js`),
     import(`${SDK}/firebase-auth.js`),
     import(`${SDK}/firebase-functions.js`),
+    loadConfig(),
+    LOCAL ? null : loadAppCheckConfig(),
   ]);
-  const firebase = app.initializeApp(await loadConfig());
+  const firebase = app.initializeApp(config);
+  // B2-19: App Check dipasang sebelum layanan Firebase lain dipakai.
+  const appCheck = appCheckPlan({ local: LOCAL, config: appCheckConfig });
+  if (appCheck.mode === 'recaptcha-v3') {
+    const checkSdk = await import(`${SDK}/firebase-app-check.js`);
+    checkSdk.initializeAppCheck(firebase, {
+      provider: new checkSdk.ReCaptchaV3Provider(appCheck.siteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } else if (appCheck.mode === 'missing') {
+    $('appcheck-missing').hidden = false;
+  }
   const auth = authSdk.getAuth(firebase);
   const functions = fnSdk.getFunctions(firebase, REGION);
   if (LOCAL) {
@@ -72,7 +95,14 @@ async function main() {
     signInWithGoogle: () => authSdk.signInWithPopup(auth, new authSdk.GoogleAuthProvider()),
     signOut: () => authSdk.signOut(auth),
     currentUser: () => auth.currentUser,
-    call: async (name, data) => (await fnSdk.httpsCallable(functions, name)(data)).data,
+    call: async (name, data) => {
+      // Server menegakkan App Check di cloud: tanpa konfigurasi, jangan
+      // memanggil (hasilnya hanya penolakan yang terlihat seperti sesi habis).
+      if (appCheck.mode === 'missing') {
+        throw Object.assign(new Error(APP_CHECK_UNCONFIGURED), { code: APP_CHECK_UNCONFIGURED });
+      }
+      return (await fnSdk.httpsCallable(functions, name)(data)).data;
+    },
   });
 
   let status = null;
