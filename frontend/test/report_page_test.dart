@@ -1,4 +1,4 @@
-﻿import 'package:fl_chart/fl_chart.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -44,7 +44,7 @@ void main() {
     'paging on 320px preserves full summary and search on hidden pages',
     (tester) async {
       await mount(tester, width: 320);
-      expect(find.text('1â€“50 dari 137 transaksi'), findsOneWidget);
+      expect(find.text('1–50 dari 137 transaksi'), findsOneWidget);
       expect(find.text('137 transaksi'), findsOneWidget);
       expect(find.text('needle 0'), findsNothing);
       expect(
@@ -53,10 +53,10 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('report-next')));
       await tester.pumpAndSettle();
-      expect(find.text('51â€“100 dari 137 transaksi'), findsOneWidget);
+      expect(find.text('51–100 dari 137 transaksi'), findsOneWidget);
       await tester.tap(find.byKey(const Key('report-next')));
       await tester.pumpAndSettle();
-      expect(find.text('101â€“137 dari 137 transaksi'), findsOneWidget);
+      expect(find.text('101–137 dari 137 transaksi'), findsOneWidget);
       expect(find.text('needle 0'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'needle');
       await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
       await tester.pumpAndSettle();
       repository.emit('A', reportFixture(138));
       await tester.pumpAndSettle();
-      expect(find.text('1â€“50 dari 138 transaksi'), findsOneWidget);
+      expect(find.text('1–50 dari 138 transaksi'), findsOneWidget);
       await tester.tap(find.byKey(const Key('report-reload')));
       await tester.pumpAndSettle();
       expect(find.text('138 transaksi'), findsOneWidget);
@@ -134,15 +134,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     final chart = tester.widget<BarChart>(find.byType(BarChart));
-    expect(
-      chart.data.barGroups.last.barRods.first.toY,
-      FinanceSummary.totalIncome(reportFixture()).toDouble(),
-    );
+    // Fixture bertanggal 27 Nov 2026; bulan acuan grafik = bulan berjalan,
+    // jadi posisi batangnya bergantung tanggal. Total pemasukan semua batang
+    // tetap harus sama dengan seluruh baris (bukan hanya halaman tabel).
+    final incomeBars = chart.data.barGroups
+        .map((group) => group.barRods.first.toY)
+        .fold<double>(0, (sum, value) => sum + value);
+    expect(incomeBars, FinanceSummary.totalIncome(reportFixture()).toDouble());
     expect(AppState.instance.transactions, hasLength(137));
     expect(tester.takeException(), isNull);
   });
 
-  // â”€â”€ A1-05: regresi filter bulan dipertahankan saat record terakhir hilang â”€
+  // ── A1-05: regresi filter bulan dipertahankan saat record terakhir hilang ─
 
   /// Fixture multi-bulan: 3 transaksi Oktober, 1 transaksi November.
   List<TransactionModel> multiMonthFixture() => [
@@ -202,11 +205,11 @@ void main() {
   }
 
   testWidgets(
-    'A1-05: pilih Oktober lalu hapus semua record Oktober â†’ pilihan tetap Oktober, empty state tampil',
+    'A1-05: pilih Oktober lalu hapus semua record Oktober → pilihan tetap Oktober, empty state tampil',
     (tester) async {
       final repository = await mountMultiMonth(tester);
 
-      // Pilih filter Oktober 2026 â€” tap pada label "Semua" yang tampil di dropdown
+      // Pilih filter Oktober 2026 — tap pada label "Semua" yang tampil di dropdown
       await tester.tap(find.text('Semua').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Okt 2026').last);
@@ -215,12 +218,12 @@ void main() {
       // Verifikasi 3 transaksi Oktober tampil
       expect(find.text('3 transaksi'), findsOneWidget);
 
-      // Emit snapshot tanpa transaksi Oktober â€” hanya November tersisa
+      // Emit snapshot tanpa transaksi Oktober — hanya November tersisa
       repository.emit('A', [multiMonthFixture().last]);
       await tester.pumpAndSettle();
 
       // Kriteria A1-05: filter TIDAK di-reset ke "Semua" diam-diam
-      // â†’ tampilkan empty state, bukan 1 transaksi November
+      // → tampilkan empty state, bukan 1 transaksi November
       expect(
         find.text('1 transaksi'),
         findsNothing,
@@ -237,7 +240,7 @@ void main() {
   );
 
   testWidgets(
-    'A1-05: reset manual filter setelah bulan kosong â†’ kembali tampilkan semua',
+    'A1-05: reset manual filter setelah bulan kosong → kembali tampilkan semua',
     (tester) async {
       final repository = await mountMultiMonth(tester);
 
@@ -273,7 +276,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('3 transaksi'), findsOneWidget);
 
-      // Emit snapshot cache (data sementara berkurang) â€” filter tetap Oktober
+      // Emit snapshot cache (data sementara berkurang) — filter tetap Oktober
       repository.emit('A', multiMonthFixture(), cache: true);
       await tester.pumpAndSettle();
       expect(
@@ -282,7 +285,7 @@ void main() {
         reason: 'Filter Oktober harus bertahan saat cache update',
       );
 
-      // Emit data penuh kembali â€” filter masih Oktober
+      // Emit data penuh kembali — filter masih Oktober
       repository.emit('A', multiMonthFixture());
       await tester.pumpAndSettle();
       expect(
@@ -320,7 +323,7 @@ void main() {
   }
 
   // Helper: cari IconButton dengan tooltip tertentu
-  IconButton _iconBtnByTooltip(WidgetTester tester, String tooltip) =>
+  IconButton iconBtnByTooltip(WidgetTester tester, String tooltip) =>
       tester.widget<IconButton>(
         find.byWidgetPredicate((w) => w is IconButton && w.tooltip == tooltip),
       );
@@ -342,7 +345,7 @@ void main() {
 
       // Tombol maju harus aktif dari anchor bulan sekarang
       expect(
-        _iconBtnByTooltip(tester, 'Periode berikutnya').onPressed,
+        iconBtnByTooltip(tester, 'Periode berikutnya').onPressed,
         isNotNull,
         reason: 'Tombol maju harus aktif dari anchor bulan sekarang',
       );
@@ -384,7 +387,7 @@ void main() {
         (target.year - now.year) * 12 + (target.month - now.month);
     for (var i = 0; i < stepsToTarget; i++) {
       expect(
-        _iconBtnByTooltip(tester, 'Periode berikutnya').onPressed,
+        iconBtnByTooltip(tester, 'Periode berikutnya').onPressed,
         isNotNull,
         reason: 'Tombol maju harus aktif sebelum mencapai batas',
       );
@@ -394,7 +397,7 @@ void main() {
 
     // Di batas Des tahun+1, tombol maju harus dinonaktifkan
     expect(
-      _iconBtnByTooltip(tester, 'Periode berikutnya').onPressed,
+      iconBtnByTooltip(tester, 'Periode berikutnya').onPressed,
       isNull,
       reason: 'Tombol maju harus dinonaktifkan di batas Des tahun+1',
     );
@@ -417,7 +420,7 @@ void main() {
 
     // Navigasi maju beberapa bulan tanpa crash meski ada bulan nol
     for (var i = 0; i < 3; i++) {
-      final btn = _iconBtnByTooltip(tester, 'Periode berikutnya');
+      final btn = iconBtnByTooltip(tester, 'Periode berikutnya');
       if (btn.onPressed == null) break;
       await tester.tap(find.byTooltip('Periode berikutnya'));
       await tester.pumpAndSettle();

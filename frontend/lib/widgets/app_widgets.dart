@@ -135,42 +135,55 @@ class AppEmptyState extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 36, color: cs.primary),
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpacing.xxxl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: AppSpacing.lg),
+            child: Icon(icon, size: 36, color: cs.primary),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            title,
+            style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+          ),
+          if (description != null) ...[
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              title,
-              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              description!,
+              style: tt.bodyMedium,
               textAlign: TextAlign.center,
             ),
-            if (description != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                description!,
-                style: tt.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-            ],
-            if (action != null) ...[
-              const SizedBox(height: AppSpacing.xl),
-              action!,
-            ],
           ],
-        ),
+          if (action != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            action!,
+          ],
+        ],
       ),
+    );
+
+    // A1-20: saat tinggi terbatas (mis. keyboard terbuka di layar 320 atau
+    // landscape) isi dapat digulir alih-alih meluap; bila muat tetap di
+    // tengah seperti semula.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedHeight) return Center(child: content);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: content),
+          ),
+        );
+      },
     );
   }
 }

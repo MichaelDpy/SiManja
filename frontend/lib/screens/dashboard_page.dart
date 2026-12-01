@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
@@ -9,7 +8,6 @@ import '../core/mock_data.dart';
 import '../core/app_state.dart';
 import '../core/finance_summary.dart';
 import '../widgets/section_header.dart';
-import '../widgets/account_card.dart';
 import '../widgets/local_avatar.dart';
 
 /// Model periode untuk filter ringkasan arus kas di Dasbor.
@@ -1145,52 +1143,6 @@ class _BalanceStat extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ── Item Legenda Aset ──────────────────────────────────────────────────────
-
-class _LegendItem extends StatelessWidget {
-  final AssetModel asset;
-  final double percentage;
-
-  const _LegendItem({required this.asset, required this.percentage});
-
-  @override
-  Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: asset.color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              asset.name,
-              style: tt.bodySmall?.copyWith(fontSize: 12),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '${percentage.toStringAsFixed(1)}%',
-            style: tt.bodySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

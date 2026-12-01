@@ -9,7 +9,6 @@ import '../core/app_state.dart';
 import '../core/mock_data.dart';
 import '../core/theme.dart';
 import '../widgets/app_widgets.dart';
-import '../widgets/section_header.dart';
 
 // ── Formatter & helpers ───────────────────────────────────────────────────
 
@@ -299,115 +298,142 @@ class _TransactionPageState extends State<TransactionPage>
           ],
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Ringkasan Akun (data contoh) ──────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(
-              'Ringkasan Akun',
-              style: GoogleFonts.lato(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          // Label data contoh — sesuai kontrak B2
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-            child: Wrap(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.textMuted.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'Data contoh • belum terhubung ke transaksi',
-                    style: GoogleFonts.lato(
-                      color: AppColors.textMuted,
-                      fontSize: 10,
-                    ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final showList =
+              !state.transactionsLoading && state.transactionsError == null;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // A1-20: ringkasan di atas daftar dibatasi setengah tinggi dan
+              // dapat digulir, agar daftar tidak terdesak/meluap saat tinggi
+              // sempit (landscape + keyboard). Di layar normal tetap utuh.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: showList
+                      ? constraints.maxHeight * 0.5
+                      : constraints.maxHeight,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── Ringkasan Akun (data contoh) ──────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: Text(
+                          'Ringkasan Akun',
+                          style: GoogleFonts.lato(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      // Label data contoh — sesuai kontrak B2
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                        child: Wrap(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.textMuted.withValues(
+                                  alpha: 0.15,
+                                ),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Data contoh • belum terhubung ke transaksi',
+                                style: GoogleFonts.lato(
+                                  color: AppColors.textMuted,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        height: 90,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: MockData.accounts.length,
+                          separatorBuilder: (_, a) => const SizedBox(width: 10),
+                          itemBuilder: (ctx, i) => _AccountMiniCard(
+                            account: MockData.accounts[i],
+                            fmt: _currencyFmt,
+                          ),
+                        ),
+                      ),
+
+                      Divider(
+                        color: Theme.of(context).dividerColor,
+                        height: 20,
+                        indent: 16,
+                        endIndent: 16,
+                      ),
+
+                      // ── Loading / Error overlay ───────────────────────────────
+                      if (state.transactionsLoading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Center(child: AppLoadingIndicator()),
+                        ),
+
+                      if (state.transactionsError != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          child: AppErrorState(
+                            message: state.transactionsError!,
+                            retryLabel: 'Muat Ulang',
+                            onRetry: () =>
+                                AppState.instance.retryTransactions(),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 90,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              scrollDirection: Axis.horizontal,
-              itemCount: MockData.accounts.length,
-              separatorBuilder: (_, a) => const SizedBox(width: 10),
-              itemBuilder: (ctx, i) => _AccountMiniCard(
-                account: MockData.accounts[i],
-                fmt: _currencyFmt,
               ),
-            ),
-          ),
 
-          Divider(
-            color: Theme.of(context).dividerColor,
-            height: 20,
-            indent: 16,
-            endIndent: 16,
-          ),
-
-          // ── Loading / Error overlay ───────────────────────────────
-          if (state.transactionsLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Center(child: AppLoadingIndicator()),
-            ),
-
-          if (state.transactionsError != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: AppErrorState(
-                message: state.transactionsError!,
-                retryLabel: 'Muat Ulang',
-                onRetry: () => AppState.instance.retryTransactions(),
-              ),
-            ),
-
-          // ── Tab list ─────────────────────────────────────────────
-          if (!state.transactionsLoading && state.transactionsError == null)
-            Expanded(
-              child: TabBarView(
-                controller: _tab,
-                children: [
-                  _TxList(
-                    transactions: _allTx,
-                    onEdit: _openEdit,
-                    onDelete: _confirmDelete,
-                    emptyMessage:
-                        'Belum ada transaksi.\nTambahkan transaksi pertamamu.',
+              // ── Tab list ─────────────────────────────────────────────
+              if (showList)
+                Expanded(
+                  child: TabBarView(
+                    controller: _tab,
+                    children: [
+                      _TxList(
+                        transactions: _allTx,
+                        onEdit: _openEdit,
+                        onDelete: _confirmDelete,
+                        emptyMessage: 'Belum ada transaksi.\nTambahkan transaksi pertamamu.',
+                      ),
+                      _TxList(
+                        transactions: _incomeTx,
+                        onEdit: _openEdit,
+                        onDelete: _confirmDelete,
+                        emptyMessage: 'Belum ada transaksi pemasukan.',
+                      ),
+                      _TxList(
+                        transactions: _expenseTx,
+                        onEdit: _openEdit,
+                        onDelete: _confirmDelete,
+                        emptyMessage: 'Belum ada transaksi pengeluaran.',
+                      ),
+                    ],
                   ),
-                  _TxList(
-                    transactions: _incomeTx,
-                    onEdit: _openEdit,
-                    onDelete: _confirmDelete,
-                    emptyMessage: 'Belum ada transaksi pemasukan.',
-                  ),
-                  _TxList(
-                    transactions: _expenseTx,
-                    onEdit: _openEdit,
-                    onDelete: _confirmDelete,
-                    emptyMessage: 'Belum ada transaksi pengeluaran.',
-                  ),
-                ],
-              ),
-            ),
+                ),
 
-          if (state.transactionsLoading || state.transactionsError != null)
-            const Spacer(),
-        ],
+              if (!showList) const Spacer(),
+            ],
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAdd,
@@ -667,7 +693,9 @@ class _TxListState extends State<_TxList> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          // A1-20: tanpa jarak tambahan; dua target 48×48
+                          // bersebelahan muat di kartu 320 px (sebelumnya
+                          // 48+4+48 = 100 px meluap 2 px).
                           // A1-13: target 48×48 minimum — padding diperbesar 8→16
                           Semantics(
                             label: 'Hapus transaksi ${tx.description}',
@@ -1186,381 +1214,368 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
             ),
             child: Form(
               key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Handle bar + swipe-down (A1-09).
-                  // SDK drag dimatikan (enableDrag:false karena melewati
-                  // PopScope); swipe kami route ke _requestClose() dengan
-                  // aturan clean/dirty/pending yang sama.
-                  GestureDetector(
-                    key: const Key('transaction-sheet-swipe-handle'),
-                    behavior: HitTestBehavior.opaque,
-                    onVerticalDragEnd: (details) {
-                      final velocity = details.primaryVelocity ?? 0;
-                      if (velocity > _kSheetSwipeDismissVelocity) {
-                        _requestClose();
-                      }
-                    },
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          margin: const EdgeInsets.only(
-                            bottom: 12,
-                            top: 4,
-                            right: 48, // jangan tabrakan dengan tombol tutup
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).dividerColor,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Judul + tombol tutup eksplisit (close)
-                  Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // A1-20: tinggi sempit = pegangan+judul+tombol hampir
+                  // memenuhi ruang di atas keyboard.
+                  final compact = constraints.maxHeight < 260;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Text(
-                          _isEdit ? 'Edit Transaksi' : 'Tambah Transaksi',
-                          style: GoogleFonts.lato(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
+                      // Handle bar + swipe-down (A1-09).
+                      // SDK drag dimatikan (enableDrag:false karena melewati
+                      // PopScope); swipe kami route ke _requestClose() dengan
+                      // aturan clean/dirty/pending yang sama.
+                      GestureDetector(
+                        key: const Key('transaction-sheet-swipe-handle'),
+                        behavior: HitTestBehavior.opaque,
+                        onVerticalDragEnd: (details) {
+                          final velocity = details.primaryVelocity ?? 0;
+                          if (velocity > _kSheetSwipeDismissVelocity) {
+                            _requestClose();
+                          }
+                        },
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              margin: const EdgeInsets.only(
+                                bottom: 12,
+                                top: 4,
+                                right:
+                                    48, // jangan tabrakan dengan tombol tutup
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).dividerColor,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      // A1-09: close → _requestClose (clean/dirty/pending).
-                      IconButton(
-                        key: const Key('close-transaction-form'),
-                        tooltip: 'Tutup',
-                        icon: const Icon(Icons.close),
-                        // Saat pending, tidak menutup & tidak cancel RPC.
-                        onPressed: _saving ? null : _requestClose,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
 
-                  // Konten bisa di-scroll
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      // Judul + tombol tutup eksplisit (close)
+                      Row(
                         children: [
-                          // Error banner
-                          if (_saveError != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cs.errorContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.error_outline,
-                                      color: cs.error,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        _saveError!,
-                                        style: GoogleFonts.lato(
-                                          color: cs.onErrorContainer,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                          // ── Kategori ────────────────────────────────
-                          Text(
-                            'Kategori',
-                            style: GoogleFonts.lato(
-                              fontSize: 12,
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // A02: Kategori tak dikenal ditampilkan sebagai hint,
-                          // tidak di-fallback diam-diam ke pilihan pertama.
-                          if (_unknownCategory != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cs.errorContainer.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.warning_amber_rounded,
-                                      color: cs.error,
-                                      size: 14,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        'Kategori "$_unknownCategory" tidak dikenal. '
-                                        'Kategori asal tetap disimpan jika tidak diubah.',
-                                        style: GoogleFonts.lato(
-                                          color: cs.onErrorContainer,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          // DropdownButtonFormField.value deprecated in 3.33+;
-                          // gunakan FormField + DropdownButton untuk controlled state.
-                          FormField<CategoryMeta>(
-                            initialValue: _selectedCategory,
-                            // A02: mode edit boleh null (kategori asal
-                            // dipertahankan, termasuk kategori tak dikenal).
-                            validator: (v) => v == null && !_isEdit
-                                ? 'Pilih kategori terlebih dahulu'
-                                : null,
-                            builder: (field) {
-                              return InputDecorator(
-                                decoration: InputDecoration(
-                                  prefixIcon: const Icon(
-                                    Icons.category_outlined,
-                                  ),
-                                  errorText: field.errorText,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 0,
-                                    vertical: 4,
-                                  ),
-                                ),
-                                child: DropdownButton<CategoryMeta>(
-                                  value: _selectedCategory,
-                                  isExpanded: true,
-                                  underline: const SizedBox.shrink(),
-                                  dropdownColor: cs.surface,
-                                  style: GoogleFonts.lato(
-                                    color: cs.onSurface,
-                                    fontSize: 13,
-                                  ),
-                                  hint: Text(
-                                    'Pilih kategori',
-                                    style: GoogleFonts.lato(
-                                      color: AppColors.textMuted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  items: _buildCategoryItems(),
-                                  onChanged: _saving
-                                      ? null
-                                      : (v) {
-                                          if (v == null) return;
-                                          setState(() {
-                                            _selectedCategory = v;
-                                            // Perubahan kategori eksplisit.
-                                            _categoryChanged = true;
-                                            _unknownCategory = null;
-                                            _isDirty = _checkDirty();
-                                          });
-                                          field.didChange(v);
-                                        },
-                                ),
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          // ── Keterangan ──────────────────────────────
-                          TextFormField(
-                            enabled: !_saving,
-                            controller: _descCtrl,
-                            style: GoogleFonts.lato(
-                              color: cs.onSurface,
-                              fontSize: 14,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Keterangan',
-                              prefixIcon: Icon(Icons.notes_outlined),
-                            ),
-                            // A1-03: batas selaras kontrak TransactionMapper.toMap —
-                            // keterangan non-empty (min. 1 karakter non-space)
-                            // & panjang ter-trim <=1000. Tidak memakai maxLength
-                            // mentah agar 1001 invalid (bukan diam-diam dipotong).
-                            textCapitalization: TextCapitalization.sentences,
-                            // A09: Next membawa fokus ke field berikutnya
-                            textInputAction: TextInputAction.next,
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) {
-                                return 'Keterangan wajib diisi';
-                              }
-                              if (v.trim().length > 1000) {
-                                return 'Keterangan maksimal 1000 karakter';
-                              }
-                              return null;
-                            },
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          // ── Jumlah ──────────────────────────────────
-                          TextFormField(
-                            enabled: !_saving,
-                            controller: _amountCtrl,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [_RupiahInputFormatter()],
-                            // A09: Done menutup keyboard setelah field terakhir
-                            textInputAction: TextInputAction.done,
-                            // A1-03: Done = submit; guard _saving memastikan
-                            // submit ganda (Done + tap) paling banyak satu
-                            // operasi; input tidak dibersihkan saat gagal.
-                            onFieldSubmitted: (_) => _save(),
-                            style: GoogleFonts.lato(
-                              color: cs.onSurface,
-                              fontSize: 14,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: 'Jumlah (Rp)',
-                              prefixIcon: const Icon(Icons.payments_outlined),
-                              helperText: 'Gunakan titik sebagai pemisah ribuan, mis. 1.500.000',
-                              helperStyle: GoogleFonts.lato(fontSize: 11),
-                            ),
-                            validator: (v) {
-                              try {
-                                parseRupiah(v ?? '');
-                                return null;
-                              } on FormatException catch (e) {
-                                return e.message;
-                              }
-                            },
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          // ── Tanggal ──────────────────────────────────
-                          Text(
-                            'Tanggal',
-                            style: GoogleFonts.lato(
-                              fontSize: 12,
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // A12: label aksesibilitas untuk date picker
-                          Semantics(
-                            label:
-                                'Pilih tanggal, saat ini '
-                                '${DateFormat("d MMMM yyyy", "id_ID").format(_selectedDate)}',
-                            button: true,
-                            child: InkWell(
-                              onTap: _saving ? null : _pickDate,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cs.surface,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Theme.of(context).dividerColor,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.calendar_today_outlined,
-                                      color: cs.onSurfaceVariant,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        DateFormat(
-                                          'd MMMM yyyy',
-                                          'id_ID',
-                                        ).format(_selectedDate),
-                                        style: GoogleFonts.lato(
-                                          color: cs.onSurface,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.chevron_right,
-                                      color: cs.onSurfaceVariant,
-                                      size: 18,
-                                    ),
-                                  ],
-                                ),
+                          Expanded(
+                            child: Text(
+                              _isEdit ? 'Edit Transaksi' : 'Tambah Transaksi',
+                              style: GoogleFonts.lato(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: cs.onSurface,
                               ),
                             ),
                           ),
-
-                          const SizedBox(height: 24),
+                          // A1-09: close → _requestClose (clean/dirty/pending).
+                          IconButton(
+                            key: const Key('close-transaction-form'),
+                            tooltip: 'Tutup',
+                            icon: const Icon(Icons.close),
+                            // Saat pending, tidak menutup & tidak cancel RPC.
+                            onPressed: _saving ? null : _requestClose,
+                          ),
                         ],
                       ),
-                    ),
-                  ),
+                      const SizedBox(height: 16),
 
-                  // ── Tombol simpan ─────────────────────────────────
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _saving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                      // Konten bisa di-scroll
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Error banner
+                              if (_saveError != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.errorContainer,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.error_outline,
+                                          color: cs.error,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            _saveError!,
+                                            style: GoogleFonts.lato(
+                                              color: cs.onErrorContainer,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+
+                              // ── Kategori ────────────────────────────────
+                              Text(
+                                'Kategori',
+                                style: GoogleFonts.lato(
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              // A02: Kategori tak dikenal ditampilkan sebagai hint,
+                              // tidak di-fallback diam-diam ke pilihan pertama.
+                              if (_unknownCategory != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.errorContainer.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.warning_amber_rounded,
+                                          color: cs.error,
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Kategori "$_unknownCategory" tidak dikenal. '
+                                            'Kategori asal tetap disimpan jika tidak diubah.',
+                                            style: GoogleFonts.lato(
+                                              color: cs.onErrorContainer,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              // DropdownButtonFormField.value deprecated in 3.33+;
+                              // gunakan FormField + DropdownButton untuk controlled state.
+                              FormField<CategoryMeta>(
+                                initialValue: _selectedCategory,
+                                // A02: mode edit boleh null (kategori asal
+                                // dipertahankan, termasuk kategori tak dikenal).
+                                validator: (v) => v == null && !_isEdit
+                                    ? 'Pilih kategori terlebih dahulu'
+                                    : null,
+                                builder: (field) {
+                                  return InputDecorator(
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(
+                                        Icons.category_outlined,
+                                      ),
+                                      errorText: field.errorText,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 0,
+                                            vertical: 4,
+                                          ),
+                                    ),
+                                    child: DropdownButton<CategoryMeta>(
+                                      value: _selectedCategory,
+                                      isExpanded: true,
+                                      underline: const SizedBox.shrink(),
+                                      dropdownColor: cs.surface,
+                                      style: GoogleFonts.lato(
+                                        color: cs.onSurface,
+                                        fontSize: 13,
+                                      ),
+                                      hint: Text(
+                                        'Pilih kategori',
+                                        style: GoogleFonts.lato(
+                                          color: AppColors.textMuted,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      items: _buildCategoryItems(),
+                                      onChanged: _saving
+                                          ? null
+                                          : (v) {
+                                              if (v == null) return;
+                                              setState(() {
+                                                _selectedCategory = v;
+                                                // Perubahan kategori eksplisit.
+                                                _categoryChanged = true;
+                                                _unknownCategory = null;
+                                                _isDirty = _checkDirty();
+                                              });
+                                              field.didChange(v);
+                                            },
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // ── Keterangan ──────────────────────────────
+                              TextFormField(
+                                enabled: !_saving,
+                                controller: _descCtrl,
+                                style: GoogleFonts.lato(
+                                  color: cs.onSurface,
+                                  fontSize: 14,
+                                ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Keterangan',
+                                  prefixIcon: Icon(Icons.notes_outlined),
+                                ),
+                                // A1-03: batas selaras kontrak TransactionMapper.toMap —
+                                // keterangan non-empty (min. 1 karakter non-space)
+                                // & panjang ter-trim <=1000. Tidak memakai maxLength
+                                // mentah agar 1001 invalid (bukan diam-diam dipotong).
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                // A09: Next membawa fokus ke field berikutnya
+                                textInputAction: TextInputAction.next,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) {
+                                    return 'Keterangan wajib diisi';
+                                  }
+                                  if (v.trim().length > 1000) {
+                                    return 'Keterangan maksimal 1000 karakter';
+                                  }
+                                  return null;
+                                },
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // ── Jumlah ──────────────────────────────────
+                              TextFormField(
+                                enabled: !_saving,
+                                controller: _amountCtrl,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [_RupiahInputFormatter()],
+                                // A09: Done menutup keyboard setelah field terakhir
+                                textInputAction: TextInputAction.done,
+                                // A1-03: Done = submit; guard _saving memastikan
+                                // submit ganda (Done + tap) paling banyak satu
+                                // operasi; input tidak dibersihkan saat gagal.
+                                onFieldSubmitted: (_) => _save(),
+                                style: GoogleFonts.lato(
+                                  color: cs.onSurface,
+                                  fontSize: 14,
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: 'Jumlah (Rp)',
+                                  prefixIcon: const Icon(
+                                    Icons.payments_outlined,
+                                  ),
+                                  helperText: 'Gunakan titik sebagai pemisah ribuan, mis. 1.500.000',
+                                  helperStyle: GoogleFonts.lato(fontSize: 11),
+                                ),
+                                validator: (v) {
+                                  try {
+                                    parseRupiah(v ?? '');
+                                    return null;
+                                  } on FormatException catch (e) {
+                                    return e.message;
+                                  }
+                                },
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // ── Tanggal ──────────────────────────────────
+                              Text(
+                                'Tanggal',
+                                style: GoogleFonts.lato(
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              // A12: label aksesibilitas untuk date picker
+                              Semantics(
+                                label:
+                                    'Pilih tanggal, saat ini '
+                                    '${DateFormat("d MMMM yyyy", "id_ID").format(_selectedDate)}',
+                                button: true,
+                                child: InkWell(
+                                  onTap: _saving ? null : _pickDate,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 14,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.surface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: Theme.of(context).dividerColor,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          color: cs.onSurfaceVariant,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            DateFormat(
+                                              'd MMMM yyyy',
+                                              'id_ID',
+                                            ).format(_selectedDate),
+                                            style: GoogleFonts.lato(
+                                              color: cs.onSurface,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.chevron_right,
+                                          color: cs.onSurfaceVariant,
+                                          size: 18,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 24),
+                              if (compact) _saveButton(),
+                            ],
+                          ),
                         ),
                       ),
-                      child: _saving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              _isEdit ? 'Simpan Perubahan' : 'Tambah Transaksi',
-                              style: GoogleFonts.lato(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+
+                      // Tombol simpan menempel di bawah; pada tinggi sempit
+                      // (landscape + keyboard) ikut digulir agar tidak meluap.
+                      if (!compact) _saveButton(),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -1568,4 +1583,31 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
       ), // PopScope
     ); // SafeArea
   }
+
+  Widget _saveButton() => SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      onPressed: _saving ? null : _save,
+      style: ElevatedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: _saving
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(
+              _isEdit ? 'Simpan Perubahan' : 'Tambah Transaksi',
+              style: GoogleFonts.lato(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+    ),
+  );
 }
