@@ -112,7 +112,8 @@ Diperiksa read-only dengan Firebase CLI milik anggota yang diundang ke project, 
 | Item | Staging (`simanja-staging`) | Lokal/emulator |
 | --- | --- | --- |
 | Aplikasi | 1 aplikasi Android, package `com.simanja.app`; belum ada aplikasi Web/iOS | — |
-| SHA fingerprint Android | **Belum ada** → Google Sign-In dan Play Integrity belum bisa dipakai | — |
+| SHA fingerprint Android | SHA-1 dan SHA-256 kunci **debug laptop Nopal** terdaftar 2 Desember 2026 (OAuth client Android terbentuk). Kunci debug laptop lain, upload key, dan Play App Signing belum | — |
+| Login Google | Provider `google.com` aktif dan Web client ID cocok dengan `GOOGLE_SERVER_CLIENT_ID`; login nyata **berhasil** di Galaxy A35 (Android 16, build debug, 2 Desember 2026) sampai beranda dan Profil. App Check belum terdaftar (403, SDK memakai token placeholder); reauth/link/unlink Google di HP belum diuji | Auth Emulator |
 | Firestore | `(default)`, Native, Standard | Emulator demo |
 | Index | Sama dengan `firestore.indexes.json` (1 index `transactions`) | Sama |
 | Rules (perilaku) | Baca tanpa login ke `users/{id}`, `users/{id}/transactions`, `accountLifecycle/{id}`, `accountDeletionJobs/{id}` → 403 `PERMISSION_DENIED` | Tes rules emulator |
@@ -135,7 +136,7 @@ npx firebase firestore:indexes --project simanja-staging
 npx firebase functions:list --project simanja-staging
 ```
 
-Langkah lanjutan yang butuh izin pemilik project (Michael) dan belum dilakukan: daftarkan SHA-256 (debug tiap laptop, upload, Play App Signing), daftarkan aplikasi di App Check (Play Integrity, lalu Web/reCAPTCHA bila web dipakai), aktifkan Blaze lalu deploy Functions dan Hosting, kemudian uji aplikasi sah lolos dan token App Check kosong/palsu ditolak di URL nyata.
+Langkah lanjutan yang butuh izin pemilik project (Michael) dan belum dilakukan: daftarkan SHA-1/SHA-256 yang tersisa (debug laptop lain, upload, Play App Signing), daftarkan aplikasi di App Check (Play Integrity, lalu Web/reCAPTCHA bila web dipakai), aktifkan Blaze lalu deploy Functions dan Hosting, kemudian uji aplikasi sah lolos dan token App Check kosong/palsu ditolak di URL nyata.
 
 ### Signing rilis Android
 
