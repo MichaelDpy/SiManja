@@ -8,6 +8,8 @@ import '../core/calendar_date.dart';
 import '../core/app_state.dart';
 import '../core/mock_data.dart';
 import '../core/theme.dart';
+import '../models/record_version.dart';
+import '../models/sync_failure.dart';
 import '../widgets/app_widgets.dart';
 
 // ── Formatter & helpers ───────────────────────────────────────────────────
@@ -53,6 +55,13 @@ double parseRupiah(String raw) {
   // Tolak format titik ambigu: "1.2.3" atau "1.23" (bukan pemisah ribuan)
   final dotParts = trimmed.split('.');
   if (dotParts.length > 1) {
+    // Bagian sebelum titik pertama harus non-kosong ("1.500", bukan ".500").
+    if (dotParts.first.isEmpty) {
+      throw const FormatException(
+        'Format tidak valid. Gunakan titik hanya sebagai pemisah ribuan '
+        '(mis. 1.500.000)',
+      );
+    }
     // Setiap grup setelah titik pertama harus tepat 3 digit
     for (int i = 1; i < dotParts.length; i++) {
       if (dotParts[i].length != 3 ||
@@ -195,38 +204,47 @@ class _TransactionPageState extends State<TransactionPage>
   }
 
   Future<void> _confirmDelete(TransactionModel tx) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'Hapus Transaksi?',
-          style: GoogleFonts.lato(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          '"${tx.description}" akan dihapus permanen dan tidak dapat dikembalikan.',
-          style: GoogleFonts.lato(fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.lato(color: AppColors.textMuted),
-            ),
+    bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(
+            'Hapus Transaksi?',
+            style: GoogleFonts.lato(fontWeight: FontWeight.w700),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Hapus',
-              style: GoogleFonts.lato(
-                color: AppColors.expense,
-                fontWeight: FontWeight.w700,
+          content: Text(
+            '"${tx.description}" akan dihapus permanen dan tidak dapat dikembalikan.',
+            style: GoogleFonts.lato(fontSize: 13),
+            // Keterangan hingga 1000 karakter tidak meluapkan dialog.
+            maxLines: 6,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                'Batal',
+                style: GoogleFonts.lato(color: AppColors.textMuted),
               ),
             ),
-          ),
-        ],
-      ),
-    );
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                'Hapus',
+                style: GoogleFonts.lato(
+                  color: AppColors.expense,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      return; // Dialog gagal ditampilkan: tidak menghapus apa pun.
+    }
 
     if (confirmed != true) return;
     if (!mounted) return;
@@ -252,7 +270,7 @@ class _TransactionPageState extends State<TransactionPage>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Gagal menghapus: $e',
+            'Gagal menghapus: ${safeUserErrorMessage(e)}',
             style: GoogleFonts.lato(color: Colors.white),
           ),
           backgroundColor: AppColors.expense,
@@ -743,6 +761,8 @@ class _TxListState extends State<_TxList> {
     if (mounted) setState(() => _deleting.add(tx.id));
     try {
       await widget.onDelete(tx);
+    } catch (_) {
+      // onDelete sudah menangani/menampilkan error; jangan error tak tertangani.
     } finally {
       if (mounted) setState(() => _deleting.remove(tx.id));
     }
@@ -750,6 +770,17 @@ class _TxListState extends State<_TxList> {
 }
 
 // ── Form Sheet ────────────────────────────────────────────────────────────
+
+/// Proyeksi pesan error yang aman untuk pengguna (tidak membocorkan detail
+/// SDK/UID/path); pesan domain aplikasi sudah dalam Bahasa Indonesia.
+String safeUserErrorMessage(Object e) {
+  if (e is SyncFailure) return e.message;
+  if (e is RecordConflict) return e.toString();
+  if (e is FormatException) return e.message;
+  if (e is ArgumentError) return e.message?.toString() ?? 'Data tidak valid.';
+  if (e is StateError) return e.message;
+  return 'Periksa koneksi dan coba lagi.';
+}
 
 /// Kecepatan swipe-ke-bawah minimum (px/s) untuk menutup sheet.
 /// Dipakai handler sendiri karena drag SDK dinonaktifkan (`enableDrag:false`)
@@ -875,7 +906,14 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
 
   void _updateDirty() {
     final dirty = _checkDirty();
-    if (dirty != _isDirty) setState(() => _isDirty = dirty);
+    final clearError = _saveError != null;
+    if ((dirty != _isDirty || clearError) && mounted) {
+      setState(() {
+        _isDirty = dirty;
+        // Pesan error lama tidak menempel setelah pengguna mengedit field.
+        if (clearError) _saveError = null;
+      });
+    }
   }
 
   // ── Dismissal (A1-09) ───────────────────────────────────────────────────
@@ -944,6 +982,8 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
       // Tidak melanjutkan sesi lama bila sesi berubah saat dialog terbuka.
       if (AppState.instance.sessionRevision != revision) return;
       Navigator.pop(context);
+    }).catchError((Object _) {
+      // Dialog gagal: jangan buang draft, jangan error tak tertangani.
     });
   }
 
@@ -968,19 +1008,24 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
     final firstDate = DateTime(now.year - 10, 1, 1);
     final lastDate = DateTime(now.year + 1, 12, 31);
 
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate.isAfter(lastDate)
-          ? lastDate
-          : (_selectedDate.isBefore(firstDate) ? firstDate : _selectedDate),
-      firstDate: firstDate,
-      lastDate: lastDate,
-      locale: const Locale('id', 'ID'),
-      builder: (ctx, child) => Theme(data: Theme.of(ctx), child: child!),
-    );
+    final DateTime? picked;
+    try {
+      picked = await showDatePicker(
+        context: context,
+        initialDate: _selectedDate.isAfter(lastDate)
+            ? lastDate
+            : (_selectedDate.isBefore(firstDate) ? firstDate : _selectedDate),
+        firstDate: firstDate,
+        lastDate: lastDate,
+        locale: const Locale('id', 'ID'),
+        builder: (ctx, child) => Theme(data: Theme.of(ctx), child: child!),
+      );
+    } catch (_) {
+      return; // Gagal membuka kalender: tanggal tetap, draft tidak hilang.
+    }
     if (picked != null && mounted) {
       setState(() {
-        _selectedDate = picked;
+        _selectedDate = picked!;
         _isDirty = _checkDirty();
       });
     }
@@ -1082,7 +1127,8 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
 
     setState(() => _saveError = null);
 
-    if (!_formKey.currentState!.validate()) return;
+    final formState = _formKey.currentState;
+    if (formState == null || !formState.validate()) return;
     // A02: mode edit tanpa perubahan kategori tetap boleh disimpan —
     // kategori tak dikenal memakai kategori asal. Mode tambah baru wajib pilih.
     if (_selectedCategory == null && !(_isEdit && !_categoryChanged)) {
@@ -1146,17 +1192,21 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
         return;
       }
 
+      // Ambil messenger/tema SEBELUM pop agar konteks sheet tidak dipakai
+      // setelah halaman lepas (use_build_context_synchronously).
+      final messenger = ScaffoldMessenger.of(context);
+      final onPrimary = Theme.of(context).colorScheme.onPrimary;
+      final successText = _isEdit ? 'Transaksi diperbarui' : 'Transaksi ditambahkan';
+
       Navigator.pop(context);
 
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
         SnackBar(
           content: Text(
-            _isEdit ? 'Transaksi diperbarui' : 'Transaksi ditambahkan',
+            successText,
             // A1-12: gunakan onPrimary dari colorScheme untuk kontras di kedua tema
-            style: GoogleFonts.lato(
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
+            style: GoogleFonts.lato(color: onPrimary),
           ),
           backgroundColor: AppColors.teal,
           behavior: SnackBarBehavior.floating,
@@ -1173,13 +1223,16 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
       if (sessionActive()) {
         setState(() {
           _saving = false;
-          _saveError = 'Gagal menyimpan: $e';
+          // Pesan error lokal aman, bukan `$e` mentah dari SDK/exception.
+          _saveError = 'Gagal menyimpan: ${safeUserErrorMessage(e)}';
         });
       } else {
         setState(() => _saving = false);
       }
     }
   }
+
+  // ── Build helpers ──
 
   // ── Build ─────────────────────────────────────────────────────────────
 
@@ -1468,7 +1521,10 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
                               TextFormField(
                                 enabled: !_saving,
                                 controller: _amountCtrl,
-                                keyboardType: TextInputType.number,
+                                keyboardType: TextInputType.numberWithOptions(
+                                  decimal: true,
+                                  signed: false,
+                                ),
                                 inputFormatters: [_RupiahInputFormatter()],
                                 // A09: Done menutup keyboard setelah field terakhir
                                 textInputAction: TextInputAction.done,
@@ -1593,12 +1649,12 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: _saving
-          ? const SizedBox(
+          ? SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onPrimary,
               ),
             )
           : Text(

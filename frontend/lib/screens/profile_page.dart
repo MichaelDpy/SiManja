@@ -206,10 +206,11 @@ class _ProfilePageState extends State<ProfilePage> {
           'ditolak. Buka Pengaturan untuk mengizinkan akses.',
         );
       } else {
-        _showPhotoError('Gagal memilih foto: ${e.message}');
+        // Jangan membocorkan detail mentah platform; pesan aplikasi.
+        _showPhotoError('Gagal memilih foto. Coba lagi.');
       }
     } catch (e) {
-      if (mounted) _showPhotoError('Gagal memilih foto: $e');
+      if (mounted) _showPhotoError('Gagal memilih foto. Coba lagi.');
     }
   }
 

@@ -564,6 +564,10 @@ class _NewPasswordSheetState extends State<_NewPasswordSheet> {
         return;
       }
       Navigator.of(context).pop(_password.text);
+    } catch (error) {
+      // checkPassword gagal/kebijakan tidak terjangkau: tampilkan, jangan
+      // diam-diam menutup sheet / melepas password tanpa validasi.
+      if (mounted) setState(() => _error = authErrorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
