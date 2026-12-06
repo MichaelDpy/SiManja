@@ -6,10 +6,10 @@ import 'package:intl/intl.dart';
 import '../core/rupiah.dart';
 import '../core/calendar_date.dart';
 import '../core/app_state.dart';
-import '../core/mock_data.dart';
 import '../core/theme.dart';
 import '../models/record_version.dart';
 import '../models/sync_failure.dart';
+import '../models/transaction_model.dart';
 import '../widgets/app_widgets.dart';
 
 // ── Formatter & helpers ───────────────────────────────────────────────────
@@ -302,8 +302,8 @@ class _TransactionPageState extends State<TransactionPage>
         ],
         bottom: TabBar(
           controller: _tab,
-          indicatorColor: AppColors.teal,
-          labelColor: AppColors.teal,
+          indicatorColor: Theme.of(context).colorScheme.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: AppColors.textMuted,
           labelStyle: GoogleFonts.lato(
             fontSize: 13,
@@ -336,7 +336,7 @@ class _TransactionPageState extends State<TransactionPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // ── Ringkasan Akun (data contoh) ──────────────────────────
+                      // ── Ringkasan Akun ────────────────────────────────
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                         child: Text(
@@ -347,43 +347,30 @@ class _TransactionPageState extends State<TransactionPage>
                           ),
                         ),
                       ),
-                      // Label data contoh — sesuai kontrak B2
+                      // ── Empty state rekening ──────────────────────────
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                        child: Wrap(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.textMuted.withValues(
-                                  alpha: 0.15,
-                                ),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                'Data contoh • belum terhubung ke transaksi',
-                                style: GoogleFonts.lato(
-                                  color: AppColors.textMuted,
-                                  fontSize: 10,
-                                ),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.onSurface
+                                .withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Theme.of(context).dividerColor,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Belum ada rekening',
+                              style: GoogleFonts.lato(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                                fontSize: 12,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(
-                        height: 90,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          scrollDirection: Axis.horizontal,
-                          itemCount: MockData.accounts.length,
-                          separatorBuilder: (_, a) => const SizedBox(width: 10),
-                          itemBuilder: (ctx, i) => _AccountMiniCard(
-                            account: MockData.accounts[i],
-                            fmt: _currencyFmt,
                           ),
                         ),
                       ),
@@ -395,7 +382,7 @@ class _TransactionPageState extends State<TransactionPage>
                         endIndent: 16,
                       ),
 
-                      // ── Loading / Error overlay ───────────────────────────────
+                      // ── Loading / Error overlay ───────────────────────
                       if (state.transactionsLoading)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
@@ -430,7 +417,8 @@ class _TransactionPageState extends State<TransactionPage>
                         transactions: _allTx,
                         onEdit: _openEdit,
                         onDelete: _confirmDelete,
-                        emptyMessage: 'Belum ada transaksi.\nTambahkan transaksi pertamamu.',
+                        emptyMessage:
+                            'Belum ada transaksi.\nTambahkan transaksi pertamamu.',
                       ),
                       _TxList(
                         transactions: _incomeTx,
@@ -468,64 +456,6 @@ class _TransactionPageState extends State<TransactionPage>
 }
 
 // ── Account Mini Card ─────────────────────────────────────────────────────
-
-class _AccountMiniCard extends StatelessWidget {
-  final AccountModel account;
-  final NumberFormat fmt;
-
-  const _AccountMiniCard({required this.account, required this.fmt});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      width: 155,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: account.color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: account.color.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Icon(account.icon, color: account.color, size: 13),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  account.name,
-                  style: GoogleFonts.lato(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            fmt.format(account.balance),
-            style: GoogleFonts.lato(
-              color: cs.onSurface,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-          Text(
-            account.subtitle,
-            style: GoogleFonts.lato(color: AppColors.textMuted, fontSize: 9),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 // ── Transaction List ──────────────────────────────────────────────────────
 
@@ -674,77 +604,72 @@ class _TxListState extends State<_TxList> {
                 // nominal besar tetap utuh pada layar 320 / teks 1,5.
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          '$sign${_currencyFmt.rupiah(tx.amount)}',
-                          style: GoogleFonts.lato(
-                            color: amtColor,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '$sign${_currencyFmt.rupiah(tx.amount)}',
+                      style: GoogleFonts.lato(
+                        color: amtColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // A1-13: target 48×48 minimum — padding diperbesar 8→16
-                          Semantics(
-                            label: 'Edit transaksi ${tx.description}',
-                            button: true,
-                            child: InkWell(
-                              onTap: () => widget.onEdit(tx),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  color: AppColors.teal,
-                                  size: 16,
+                    ),
+                  ),
+                ),
+                // B-04: satu PopupMenuButton 48×48 menggantikan pasangan
+                // edit+hapus (dulu 48+4+48 = 100px, overflow di 320dp).
+                // Diletakkan sejajar nominal (bukan di bawahnya) supaya
+                // posisinya tetap sama di semua baris, berapa pun lebar angka.
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Semantics(
+                    label: 'Opsi transaksi ${tx.description}',
+                    button: true,
+                    child: isDeleting
+                        ? const Center(
+                            child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                                color: AppColors.expense,
+                              ),
+                            ),
+                          )
+                        : PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, size: 20),
+                            padding: EdgeInsets.zero,
+                            tooltip: 'Opsi transaksi',
+                            onSelected: (v) {
+                              if (v == 'edit') widget.onEdit(tx);
+                              if (v == 'delete') _handleDelete(tx);
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: ListTile(
+                                  leading: Icon(Icons.edit_outlined),
+                                  title: Text('Edit'),
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
                                 ),
                               ),
-                            ),
-                          ),
-                          // A1-20: tanpa jarak tambahan; dua target 48×48
-                          // bersebelahan muat di kartu 320 px (sebelumnya
-                          // 48+4+48 = 100 px meluap 2 px).
-                          // A1-13: target 48×48 minimum — padding diperbesar 8→16
-                          Semantics(
-                            label: 'Hapus transaksi ${tx.description}',
-                            button: true,
-                            child: InkWell(
-                              onTap: isDeleting
-                                  ? null
-                                  : () => _handleDelete(tx),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: isDeleting
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 1.5,
-                                          color: AppColors.expense,
-                                        ),
-                                      )
-                                    : Icon(
-                                        Icons.delete_outline,
-                                        color: AppColors.expense,
-                                        size: 16,
-                                      ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: ListTile(
+                                  leading: Icon(
+                                    Icons.delete_outline,
+                                    color: AppColors.expense,
+                                  ),
+                                  title: Text('Hapus'),
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ],
                   ),
                 ),
               ],

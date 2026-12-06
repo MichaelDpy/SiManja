@@ -52,11 +52,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      edit
-          ? find.byIcon(Icons.edit_outlined).first
-          : find.byTooltip('Tambah Transaksi'),
-    );
+    if (edit) {
+      // B-04: edit is behind PopupMenuButton; open menu then tap Edit.
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+    } else {
+      await tester.tap(find.byTooltip('Tambah Transaksi'));
+    }
     await tester.pumpAndSettle();
   }
 

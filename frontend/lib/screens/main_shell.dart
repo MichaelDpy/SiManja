@@ -8,7 +8,7 @@ import 'transaction_page.dart';
 import 'analytics_page.dart';
 import 'profile_page.dart';
 
-/// Shell utama dengan enam tab navigasi.
+/// Shell utama dengan lima tab navigasi.
 ///
 /// - State tiap halaman dipertahankan via [IndexedStack] — tidak di-rebuild
 ///   saat berpindah tab.
@@ -41,8 +41,7 @@ class _MainShellState extends State<MainShell> {
       DashboardPage(onNavigateToTab: _goToTab),
       const AssetPage(),
       const TransactionPage(),
-      const DataTablePage(),
-      const AnalyticsPage(),
+      const _AnalyticsDataPage(),
       const ProfilePage(),
     ];
   }
@@ -73,16 +72,10 @@ class _MainShellState extends State<MainShell> {
       tooltip: 'Tambah & Kelola Transaksi',
     ),
     _NavItem(
-      icon: Icons.table_chart_outlined,
-      activeIcon: Icons.table_chart,
-      label: 'Data',
-      tooltip: 'Tabel Data Transaksi',
-    ),
-    _NavItem(
       icon: Icons.bar_chart_outlined,
       activeIcon: Icons.bar_chart,
       label: 'Analitik',
-      tooltip: 'Analitik Keuangan',
+      tooltip: 'Analitik & Data',
     ),
     _NavItem(
       icon: Icons.person_outline,
@@ -183,11 +176,11 @@ class _NarrowLayout extends StatelessWidget {
                 )
                 .toList(),
             selectedLabelStyle: GoogleFonts.lato(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
             unselectedLabelStyle: GoogleFonts.lato(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -243,12 +236,12 @@ class _WideLayout extends StatelessWidget {
                         ),
                         selectedLabelTextStyle: GoogleFonts.lato(
                           color: cs.primary,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                         unselectedLabelTextStyle: GoogleFonts.lato(
                           color: cs.onSurfaceVariant,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w500,
                         ),
                         leading: const SizedBox(height: 8),
@@ -285,6 +278,53 @@ class _WideLayout extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Gabungan Analitik + Tabel Data ────────────────────────────────────────
+
+/// B5: Gabung Analitik (grafik) dan Data (tabel) dalam satu halaman
+/// dengan TabBar dua tab: "Grafik" / "Tabel".
+class _AnalyticsDataPage extends StatelessWidget {
+  const _AnalyticsDataPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Material(
+            color: Theme.of(context).appBarTheme.backgroundColor ??
+                Theme.of(context).colorScheme.surface,
+            child: SafeArea(
+              bottom: false,
+              child: TabBar(
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor:
+                    Theme.of(context).colorScheme.onSurfaceVariant,
+                labelStyle: GoogleFonts.lato(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+                tabs: const [
+                  Tab(text: 'Grafik'),
+                  Tab(text: 'Tabel'),
+                ],
+              ),
+            ),
+          ),
+          const Expanded(
+            child: TabBarView(
+              children: [
+                AnalyticsPage(),
+                DataTablePage(),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

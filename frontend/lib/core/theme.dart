@@ -18,16 +18,18 @@ class AppColors {
   static const Color teal = Color(0xFF2DD4BF);
   static const Color tealDark = Color(0xFF0F9E8A);
   static const Color tealLight = Color(0xFF5EEAD4);
+  // B-02: contrast-safe primary untuk light theme (teal-700, 5.9:1 on #FFF)
+  static const Color tealOnLight = Color(0xFF0F766E);
 
   // ── Text (dark-only; light memakai colorScheme.onSurface / onSurfaceVariant)
   static const Color textPrimary = Color(0xFFE8EAF0);
   static const Color textSecondary = Color(0xFF8B92A9);
-  static const Color textMuted = Color(0xFF555E7A);
+  static const Color textMuted = Color(0xFF8B92A9);
 
   // ── Text light — dipakai widget saat mode terang tanpa akses context ─────
   static const Color textPrimaryLight = Color(0xFF1A1F2E);
   static const Color textSecondaryLight = Color(0xFF555E7A);
-  static const Color textMutedLight = Color(0xFF8B92A9);
+  static const Color textMutedLight = Color(0xFF555E7A);
 
   // ── Chart — konstan, dipakai fl_chart dan legenda ────────────────────────
   static const Color chart1 = Color(0xFF2DD4BF);
@@ -41,6 +43,18 @@ class AppColors {
   static const Color income = Color(0xFF34D399);
   static const Color expense = Color(0xFFF87171);
   static const Color neutral = Color(0xFF8B92A9);
+
+  // B-03: contrast-safe income/expense untuk teks di light theme
+  static const Color incomeOnLight = Color(0xFF047857);
+  static const Color expenseOnLight = Color(0xFFB3261E);
+
+  /// Pilih warna income sesuai brightness aktif.
+  static Color incomeColor(Brightness brightness) =>
+      brightness == Brightness.light ? incomeOnLight : income;
+
+  /// Pilih warna expense sesuai brightness aktif.
+  static Color expenseColor(Brightness brightness) =>
+      brightness == Brightness.light ? expenseOnLight : expense;
 
   // ── Divider ───────────────────────────────────────────────────────────────
   static const Color divider = Color(0xFF2E3650);
@@ -140,7 +154,7 @@ class AppTheme {
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
-          minimumSize: const Size(44, 44),
+          minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
       ),
@@ -190,15 +204,14 @@ class AppTheme {
     const bgSurface = Colors.white;
     const textMain = Color(0xFF1A1F2E);
     const textSub = Color(0xFF555E7A);
-    const textFaint = Color(0xFF8B92A9);
+    const textFaint = Color(0xFF555E7A);
     const borderCol = Color(0xFFE0E4EF);
     const disabledFill = Color(0xFFF0F2F8);
 
     const cs = ColorScheme.light(
-      primary: AppColors.teal,
-      // A1-12: white pada teal (#2DD4BF) hanya 1.6:1 — gagal WCAG AA.
-      // Gunakan dark text untuk kontras 8.6:1 (memenuhi AAA).
-      onPrimary: Color(0xFF003733),
+      primary: AppColors.tealOnLight,
+      // tealOnLight (teal-700) → 5.9:1 on white, memenuhi WCAG AA.
+      onPrimary: Colors.white,
       primaryContainer: Color(0xFFB2F5EE),
       onPrimaryContainer: Color(0xFF003733),
       secondary: AppColors.tealDark,
@@ -261,7 +274,7 @@ class AppTheme {
       inputDecorationTheme: _buildInputTheme(
         fill: bgSurface,
         border: borderCol,
-        focused: AppColors.teal,
+        focused: AppColors.tealOnLight,
         error: _errorColorLight,
         label: textSub,
         hint: textFaint,
@@ -277,19 +290,19 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.teal,
+          foregroundColor: AppColors.tealOnLight,
           textStyle: GoogleFonts.lato(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
-          minimumSize: const Size(44, 44),
+          minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.teal,
-          side: const BorderSide(color: AppColors.teal),
+          foregroundColor: AppColors.tealOnLight,
+          side: const BorderSide(color: AppColors.tealOnLight),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -302,7 +315,7 @@ class AppTheme {
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: bgSurface,
-        selectedItemColor: AppColors.teal,
+        selectedItemColor: AppColors.tealOnLight,
         unselectedItemColor: textFaint,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -375,7 +388,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: focused, width: 1.5),
+        borderSide: BorderSide(color: focused, width: 2.0),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -409,7 +422,7 @@ class AppTheme {
       disabledForegroundColor: fg.withValues(alpha: 0.6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      minimumSize: const Size(44, 48),
+      minimumSize: const Size(48, 48),
       textStyle: GoogleFonts.lato(fontSize: 15, fontWeight: FontWeight.w700),
       elevation: 0,
     );

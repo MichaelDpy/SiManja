@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:simanja/core/app_state.dart';
-import 'package:simanja/core/mock_data.dart';
+import 'support/mock_data.dart';
 import 'package:simanja/core/finance_summary.dart';
 
 // ── Fixture helpers ───────────────────────────────────────────────────────
@@ -341,7 +341,7 @@ void main() {
 
   // ── AppState mutasi via ID ──────────────────────────────────────────────
   group('AppState mutasi via ID', () {
-    setUp(() => AppState.instance.reset());
+    setUp(resetWithFixture);
 
     test('addTransaction menambah ke daftar', () async {
       final before = AppState.instance.transactions.length;

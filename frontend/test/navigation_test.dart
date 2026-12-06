@@ -15,8 +15,8 @@ import 'package:simanja/screens/splash_page.dart';
 /// - SplashPage: auto-navigation ke /intro setelah timer splash
 /// - IntroPage: semua CTA mengarah ke /login (tanpa jalan pintas ke /home)
 /// - MainShell:
-///   - Portrait: BottomNavigationBar 6 item, preservasi IndexedStack, back ke Dasbor
-///   - Landscape / lebar >= 600 dp: NavigationRail 6 item
+///   - Portrait: BottomNavigationBar 5 item, preservasi IndexedStack, back ke Dasbor
+///   - Landscape / lebar >= 600 dp: NavigationRail 5 item
 /// - SimanjaApp: pendaftaran seluruh rute utama
 void main() {
   setUpAll(() async {
@@ -145,7 +145,7 @@ void main() {
       expect(find.byType(BottomNavigationBar), findsNothing);
     });
 
-    testWidgets('NavigationRail memiliki 6 destination', (tester) async {
+    testWidgets('NavigationRail memiliki 5 destination', (tester) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -154,7 +154,7 @@ void main() {
       await tester.pump();
 
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.destinations.length, 6);
+      expect(rail.destinations.length, 5);
     });
 
     testWidgets('tap destination NavigationRail berpindah tab', (tester) async {
@@ -201,7 +201,7 @@ void main() {
       expect(nav.currentIndex, 0);
     });
 
-    testWidgets('enam item dengan label benar', (tester) async {
+    testWidgets('lima item dengan label benar', (tester) async {
       tester.view.physicalSize = const Size(412, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -212,18 +212,17 @@ void main() {
       final nav = tester.widget<BottomNavigationBar>(
         find.byType(BottomNavigationBar),
       );
-      expect(nav.items.length, 6);
+      expect(nav.items.length, 5);
       expect(nav.items.map((i) => i.label).toList(), [
         'Dasbor',
         'Aset',
         'Transaksi',
-        'Data',
         'Analitik',
         'Profil',
       ]);
     });
 
-    testWidgets('tap tab Profil berpindah ke index 5', (tester) async {
+    testWidgets('tap tab Profil berpindah ke index 4', (tester) async {
       tester.view.physicalSize = const Size(412, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -238,7 +237,7 @@ void main() {
         tester
             .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
             .currentIndex,
-        5,
+        4,
       );
     });
 
@@ -299,7 +298,7 @@ void main() {
       await tester.pump();
 
       final stack = tester.widget<IndexedStack>(find.byType(IndexedStack));
-      expect(stack.children.length, 6);
+      expect(stack.children.length, 5);
       expect(stack.index, 2);
     });
   });

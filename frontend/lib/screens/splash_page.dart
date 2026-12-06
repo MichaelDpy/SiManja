@@ -163,7 +163,7 @@ class _SplashPageState extends State<SplashPage>
                                 Text(
                                   'Sistem Manajemen Keuangan',
                                   style: GoogleFonts.lato(
-                                    color: const Color(0xFF8B92A9),
+                                    color: const Color(0xFF555E7A),
                                     fontSize: 12,
                                     letterSpacing: 1.0,
                                   ),
@@ -194,7 +194,7 @@ class _SplashPageState extends State<SplashPage>
                               Text(
                                 'Memuat...',
                                 style: GoogleFonts.lato(
-                                  color: const Color(0xFF8B92A9),
+                                  color: const Color(0xFF555E7A),
                                   fontSize: 11,
                                 ),
                               ),
@@ -239,7 +239,7 @@ class _SplashPageState extends State<SplashPage>
                             Text(
                               'Sistem Manajemen Keuangan',
                               style: GoogleFonts.lato(
-                                color: const Color(0xFF8B92A9),
+                                color: const Color(0xFF555E7A),
                                 fontSize: 13,
                                 letterSpacing: 1.2,
                               ),
@@ -269,7 +269,7 @@ class _SplashPageState extends State<SplashPage>
                           Text(
                             'Memuat...',
                             style: GoogleFonts.lato(
-                              color: const Color(0xFF8B92A9),
+                              color: const Color(0xFF555E7A),
                               fontSize: 12,
                             ),
                           ),

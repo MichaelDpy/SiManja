@@ -271,7 +271,10 @@ class AppStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isIncome ? AppColors.income : AppColors.expense;
+    final brightness = Theme.of(context).brightness;
+    final color = isIncome
+        ? AppColors.incomeColor(brightness)
+        : AppColors.expenseColor(brightness);
     final label = isIncome ? 'Pemasukan' : 'Pengeluaran';
     final icon = isIncome ? Icons.arrow_downward : Icons.arrow_upward;
 
@@ -285,13 +288,12 @@ class AppStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 10, color: color),
+          Icon(icon, size: 12, color: color),
           const SizedBox(width: 3),
           Text(
             label,
-            style: TextStyle(
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: color,
-              fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
           ),

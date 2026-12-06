@@ -236,7 +236,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             label: 'Rata-rata Pemasukan/Bln',
             value: _currencyFmt.rupiah(_avgIncome),
             icon: Icons.arrow_downward,
-            color: AppColors.income,
+            color: AppColors.incomeColor(Theme.of(context).brightness),
           ),
           _MetricCard(
             label: 'Rata-rata Pengeluaran/Bln',
@@ -419,7 +419,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                             _axisLabel(v),
                             style: GoogleFonts.lato(
                               color: AppColors.textMuted,
-                              fontSize: 9,
+                              fontSize: 11,
                             ),
                           );
                         },
@@ -794,7 +794,7 @@ class _PeriodStepper extends StatelessWidget {
           child: Text(
             label,
             style: GoogleFonts.lato(
-              color: AppColors.teal,
+              color: Theme.of(context).colorScheme.primary,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -884,7 +884,7 @@ class _MetricCard extends StatelessWidget {
                     subtitle!,
                     style: GoogleFonts.lato(
                       color: AppColors.textMuted,
-                      fontSize: 9,
+                      fontSize: 11,
                     ),
                   ),
               ],

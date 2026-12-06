@@ -803,14 +803,14 @@ class _ProfilePageState extends State<ProfilePage> {
               Center(
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pushNamed('/privacy'),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: Text(
                     'Privasi & Data Pengguna',
                     style: GoogleFonts.lato(
-                      color: AppColors.teal,
+                      color: Theme.of(context).colorScheme.primary,
                       fontSize: 12,
                       decoration: TextDecoration.underline,
-                      decorationColor: AppColors.teal,
+                      decorationColor: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -1112,8 +1112,8 @@ class _SwitchRow extends StatelessWidget {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: AppColors.teal,
-            activeTrackColor: AppColors.teal.withValues(alpha: 0.4),
+            activeThumbColor: Theme.of(context).colorScheme.primary,
+            activeTrackColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
           ),
         ],
       ),

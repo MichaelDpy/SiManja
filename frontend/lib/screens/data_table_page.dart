@@ -112,7 +112,7 @@ class _DataTablePageState extends State<DataTablePage> {
 
   // ── Derived data ──────────────────────────────────────────────────────
 
-  /// Semua transaksi dari AppState (sumber tunggal, bukan MockData).
+  /// Semua transaksi dari AppState (sumber tunggal).
   List<TransactionModel> get _allTx => AppState.instance.transactions;
 
   /// Complete matching selection, independently of the visible table page.
@@ -378,7 +378,7 @@ class _DataTablePageState extends State<DataTablePage> {
               _SummaryPill(
                 label: 'Pemasukan',
                 value: _currencyFmt.rupiah(_summaryIncome),
-                color: AppColors.income,
+                color: AppColors.incomeColor(Theme.of(context).brightness),
               ),
               const SizedBox(width: 6),
               _SummaryPill(
@@ -436,6 +436,7 @@ class _DataTablePageState extends State<DataTablePage> {
                     suffixIcon: _filterText.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 16),
+                            tooltip: 'Hapus pencarian',
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() => _filterText = '');
@@ -516,16 +517,16 @@ class _DataTablePageState extends State<DataTablePage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.filter_alt_off,
-                                color: AppColors.teal,
+                                color: Theme.of(context).colorScheme.primary,
                                 size: 11,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 'Reset filter',
                                 style: GoogleFonts.lato(
-                                  color: AppColors.teal,
+                                  color: Theme.of(context).colorScheme.primary,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -641,7 +642,7 @@ class _DataTablePageState extends State<DataTablePage> {
                       final isEven = idx % 2 == 0;
                       final signed = tx.isIncome ? tx.amount : -tx.amount;
                       final amtColor = tx.isIncome
-                          ? AppColors.income
+                          ? AppColors.incomeColor(Theme.of(context).brightness)
                           : AppColors.expense;
                       final sign = tx.isIncome ? '+' : '−';
 
@@ -888,7 +889,7 @@ class _HeaderCell extends StatelessWidget {
                 child: Text(
                   label,
                   style: GoogleFonts.lato(
-                    color: isActive ? AppColors.teal : AppColors.textSecondary,
+                    color: isActive ? Theme.of(context).colorScheme.primary : AppColors.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -899,7 +900,7 @@ class _HeaderCell extends StatelessWidget {
                 Icon(
                   asc ? Icons.arrow_upward : Icons.arrow_downward,
                   size: 10,
-                  color: AppColors.teal,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ],
             ],
@@ -946,7 +947,7 @@ class _TableFooter extends StatelessWidget {
             child: Text(
               '${netPositive ? '+' : '−'}${_currencyFmt.rupiah(net.abs())}',
               style: GoogleFonts.lato(
-                color: netPositive ? AppColors.income : AppColors.expense,
+                color: netPositive ? AppColors.incomeColor(Theme.of(context).brightness) : AppColors.expense,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
               ),

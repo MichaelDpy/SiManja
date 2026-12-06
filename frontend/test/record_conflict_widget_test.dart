@@ -67,7 +67,10 @@ void main() {
       repositories.transactions.writeFailure = const RecordConflict(
         ConflictReason.changed,
       );
-      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      // B-04: edit is behind PopupMenuButton.
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       final input = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Keterangan',

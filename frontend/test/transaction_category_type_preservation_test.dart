@@ -122,7 +122,19 @@ Future<void> _seedAndOpenEdit(
       ),
     );
   }
-  await _click(tester, find.bySemanticsLabel('Edit transaksi $description'));
+  // B-04: edit is now behind a PopupMenuButton; open it, then tap Edit.
+  await _click(
+    tester,
+    find.descendant(
+      of: find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.label == 'Opsi transaksi $description',
+      ),
+      matching: find.byType(PopupMenuButton<String>),
+    ),
+  );
+  await _click(tester, find.text('Edit'));
 }
 
 /// Ubah hanya keterangan lalu simpan; kembalikan payload mutasi `update`.

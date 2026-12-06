@@ -4,8 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../core/rupiah.dart';
 import '../core/theme.dart';
-import '../core/mock_data.dart';
 import '../core/app_state.dart';
+import '../models/transaction_model.dart';
 import '../core/finance_summary.dart';
 import '../widgets/section_header.dart';
 import '../widgets/local_avatar.dart';
@@ -287,7 +287,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             ? Icons.notifications_active_outlined
                             : Icons.notifications_off_outlined,
                         color: state.notifEnabled
-                            ? AppColors.teal
+                            ? cs.primary
                             : cs.onSurfaceVariant,
                         size: 22,
                       ),
@@ -327,7 +327,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                 ? 'Semua'
                                 : _selectedPeriod.label,
                             style: GoogleFonts.lato(
-                              color: AppColors.teal,
+                              color: cs.primary,
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                             ),
@@ -379,7 +379,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           ElevatedButton.icon(
                             onPressed: () {
                               Navigator.pop(sheetCtx);
-                              widget.onNavigateToTab?.call(5); // Ke Profil
+                              widget.onNavigateToTab?.call(4); // Ke Profil
                             },
                             icon: const Icon(Icons.person_outline, size: 16),
                             label: const Text('Buka Pengaturan Profil'),
@@ -388,7 +388,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                 horizontal: 16,
                                 vertical: 10,
                               ),
-                              minimumSize: const Size(44, 40),
+                              minimumSize: const Size(48, 48),
                             ),
                           ),
                         ],
@@ -446,7 +446,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                 horizontal: 16,
                                 vertical: 10,
                               ),
-                              minimumSize: const Size(44, 40),
+                              minimumSize: const Size(48, 48),
                             ),
                           ),
                         ],
@@ -571,7 +571,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       label: 'Buka profil',
                       button: true,
                       child: InkWell(
-                        onTap: () => widget.onNavigateToTab?.call(5),
+                        onTap: () => widget.onNavigateToTab?.call(4),
                         customBorder: const CircleBorder(),
                         child: Padding(
                           padding: const EdgeInsets.all(4),
@@ -765,10 +765,10 @@ class _DashboardPageState extends State<DashboardPage> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.swap_horiz,
                                 size: 18,
-                                color: AppColors.teal,
+                                color: cs.primary,
                               ),
                               const SizedBox(width: 6),
                               Flexible(
@@ -795,7 +795,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                   ? 'Semua Riwayat'
                                   : _selectedPeriod.label,
                               style: GoogleFonts.lato(
-                                color: AppColors.teal,
+                                color: cs.primary,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -823,7 +823,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           style: tt.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: netCashFlow > BigInt.zero
-                                ? AppColors.income
+                                ? AppColors.incomeColor(Theme.of(context).brightness)
                                 : (netCashFlow < BigInt.zero
                                       ? AppColors.expense
                                       : cs.onSurface),
@@ -842,7 +842,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             child: _BalanceStat(
                               label: 'Pemasukan',
                               value: _fmt.rupiah(totalIncome),
-                              color: AppColors.income,
+                              color: AppColors.incomeColor(Theme.of(context).brightness),
                               icon: Icons.arrow_downward,
                             ),
                           ),
@@ -941,7 +941,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               horizontal: 14,
                               vertical: 8,
                             ),
-                            minimumSize: const Size(44, 36),
+                            minimumSize: const Size(48, 48),
                           ),
                         ),
                       ],
@@ -1162,7 +1162,7 @@ class _TransactionTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final sign = tx.isIncome ? '+' : '-';
-    final amountColor = tx.isIncome ? AppColors.income : AppColors.expense;
+    final amountColor = tx.isIncome ? AppColors.incomeColor(Theme.of(context).brightness) : AppColors.expense;
     final meta = CategoryMeta.of(tx.category);
     final formattedDate = DateFormat('d MMM yyyy', 'id_ID').format(tx.date);
 

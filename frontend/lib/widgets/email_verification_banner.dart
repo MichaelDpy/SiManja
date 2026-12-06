@@ -151,20 +151,20 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner>
     final verified = user != null && user.emailVerified;
     final messageColor = switch (_tone) {
       _Tone.error => colors.error,
-      _ => colors.onTertiaryContainer,
+      _ => colors.onSecondaryContainer,
     };
-    // Warna primer (teal) tidak terbaca di atas tertiaryContainer; tombol
+    // Warna primer (teal) kurang kontras di atas secondaryContainer; tombol
     // memakai pasangan "on" yang kontrasnya dijamin ColorScheme.
     final buttonStyle = TextButton.styleFrom(
-      foregroundColor: colors.onTertiaryContainer,
-      disabledForegroundColor: colors.onTertiaryContainer.withValues(
+      foregroundColor: colors.onSecondaryContainer,
+      disabledForegroundColor: colors.onSecondaryContainer.withValues(
         alpha: 0.6,
       ),
       textStyle: const TextStyle(fontWeight: FontWeight.w700),
     );
 
     return Material(
-      color: colors.tertiaryContainer,
+      color: colors.secondaryContainer,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         child: Column(
@@ -181,7 +181,7 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner>
                         ? Icons.mark_email_read_outlined
                         : Icons.mark_email_unread_outlined,
                     size: 20,
-                    color: colors.onTertiaryContainer,
+                    color: colors.onSecondaryContainer,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -191,7 +191,7 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner>
                         ? 'Email terverifikasi.'
                         : 'Email ${user?.email ?? ''} belum diverifikasi.',
                     style: TextStyle(
-                      color: colors.onTertiaryContainer,
+                      color: colors.onSecondaryContainer,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -209,7 +209,7 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner>
                   'masuk dengan Google memakai email yang sama.',
                   key: const Key('verify-google-note'),
                   style: TextStyle(
-                    color: colors.onTertiaryContainer,
+                    color: colors.onSecondaryContainer,
                     fontSize: 12,
                   ),
                 ),

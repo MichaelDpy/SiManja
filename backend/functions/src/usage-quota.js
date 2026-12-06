@@ -6,6 +6,15 @@ import {
 
 export const USAGE_COLLECTION = 'accountUsageLimits';
 
+// Saat quota-store tidak tersedia, pembacaan status dan pembatalan yang aman
+// HARUS tetap diizinkan (lihat komentar modul usage-limits). Hanya permintaan
+// penghapusan baru yang tetap fail-closed. Batas laju normal (resource-exhausted)
+// dan error kuota lain (mis. usage-state-invalid korupsi) TETAP ditegakkan.
+const QUOTA_FAIL_OPEN_OPERATIONS = new Set([
+  'getAccountDeletionStatus',
+  'cancelAccountDeletion',
+]);
+
 /** Hashes are pseudonymous, not anonymous. No UID/email/requestId is stored. */
 export function usageDocumentId(uid, operation) {
   usagePolicy(operation);
@@ -40,6 +49,18 @@ export async function enforceUsage(db, request, operation, options = {}) {
   const uid = callerUid(request.auth);
   validateUsageInput(operation, request.data);
   assertUsageEnabled(operation, options.env);
-  await consumeUsage(db, uid, operation, options);
+  try {
+    await consumeUsage(db, uid, operation, options);
+  } catch (error) {
+    // Fail-OPEN hanya untuk status/cancel dan hanya ketika store benar-benar
+    // tidak tersedia (reason 'usage-store-unavailable'). Rate-limit dan error
+    // kuota lainnya tetap dilempar; requestAccountDeletion tetap fail-closed.
+    if (error instanceof UsageError
+      && error.reason === 'usage-store-unavailable'
+      && QUOTA_FAIL_OPEN_OPERATIONS.has(operation)) {
+      return uid;
+    }
+    throw error;
+  }
   return uid;
 }

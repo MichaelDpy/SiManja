@@ -20,6 +20,7 @@ import 'session_artifacts.dart';
 abstract final class FirebaseBootstrap {
   static FirebaseApp? _app;
   static FirebaseEnvironmentConfig? _config;
+  static const _emulatorAppName = 'simanja-emulator';
   static bool _emulatorsConnected = false;
   static final _appCheck = AppCheckInitializer();
 
@@ -89,18 +90,25 @@ abstract final class FirebaseBootstrap {
       final existing = Firebase.apps
           .where((item) => item.name == defaultFirebaseAppName)
           .firstOrNull;
-      if (existing != null && existing.options.projectId != config.projectId) {
-        throw StateError('App Firebase default memakai project berbeda.');
-      }
-      if (existing != null) {
-        _app = existing;
-      } else if (config.usesEmulators) {
-        // Firestore platform interface memerlukan app default, juga saat demo.
-        // demoProjectId tanpa name justru membuat app bernama project ID.
-        _app = await Firebase.initializeApp(
-          name: defaultFirebaseAppName,
+      if (config.usesEmulators) {
+        // Di Android, FirebaseInitProvider sudah membuat [DEFAULT] dari
+        // google-services.json (project cloud) sebelum kode Dart jalan, dan
+        // app itu tidak selalu terdaftar di `Firebase.apps` saat ini dipanggil.
+        // Membuat [DEFAULT] sendiri karena itu gagal `core/duplicate-app`.
+        // Emulator selalu memakai app bernama sendiri: bebas bentrok dan
+        // dijamin tidak menyentuh project cloud.
+        _app = Firebase.apps
+            .where((item) => item.name == _emulatorAppName)
+            .firstOrNull;
+        _app ??= await Firebase.initializeApp(
+          name: _emulatorAppName,
           demoProjectId: config.projectId,
         );
+      } else if (existing != null &&
+          existing.options.projectId != config.projectId) {
+        throw StateError('App Firebase default memakai project berbeda.');
+      } else if (existing != null) {
+        _app = existing;
       } else {
         _app = await Firebase.initializeApp(
           options: FirebaseOptions(

@@ -107,9 +107,10 @@ void main() {
       final id = state.transactions.single.id;
       expect(transactions.rows['a@example.com']!.single.id, id);
       expect(find.text('Transaksi ditambahkan'), findsOneWidget);
-      await tab('Data');
-      expect(find.text('Gaji uji presentasi'), findsOneWidget);
       await tab('Analitik');
+      await click(find.text('Tabel'));
+      expect(find.text('Gaji uji presentasi'), findsOneWidget);
+      await click(find.text('Grafik'));
       expect(
         tester
             .widget<BarChart>(find.byType(BarChart))
@@ -122,7 +123,9 @@ void main() {
         100000,
       );
       await tab('Transaksi');
-      await click(find.byIcon(Icons.edit_outlined));
+      // B-04: edit is behind PopupMenuButton.
+      await click(find.byIcon(Icons.more_vert));
+      await click(find.text('Edit'));
       await tester.enterText(input('Jumlah (Rp)'), '150000');
       await click(find.widgetWithText(ElevatedButton, 'Simpan Perubahan'));
       expect(state.transactions.single.id, id);
@@ -145,7 +148,10 @@ void main() {
       expect(state.totalIncome, BigInt.from(150000));
       await tab('Transaksi');
       // Spinner hapus tetap aktif selama dialog konfirmasi terbuka.
-      await tester.tap(find.byIcon(Icons.delete_outline).hitTestable());
+      // B-04: delete is behind PopupMenuButton.
+      await tester.tap(find.byIcon(Icons.more_vert).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
@@ -206,15 +212,16 @@ void main() {
     await tester.tap(find.byIcon(Icons.swap_horiz_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Transaksi sinkron'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.table_chart_outlined));
+    final analyticsTab = find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.byIcon(Icons.bar_chart_outlined),
+    );
+    await tester.tap(analyticsTab);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tabel'));
     await tester.pumpAndSettle();
     expect(find.text('Transaksi sinkron'), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.byIcon(Icons.bar_chart_outlined),
-      ),
-    );
+    await tester.tap(find.text('Grafik'));
     await tester.pumpAndSettle();
     BarChart analyticsChart() => tester.widget<BarChart>(
       find.descendant(

@@ -148,7 +148,15 @@ class _SimanjaAppState extends State<SimanjaApp> {
                 ? Brightness.dark
                 : Brightness.light,
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: MediaQuery.of(context).textScaler.clamp(
+                minScaleFactor: 1.0,
+                maxScaleFactor: 1.6,
+              ),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

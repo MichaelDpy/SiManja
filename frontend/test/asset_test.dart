@@ -109,70 +109,13 @@ void main() {
 
   // ── AssetPage Widget Tests ───────────────────────────────────────────────
   group('AssetPage Widget Tests', () {
-    testWidgets('menampilkan Total Nilai Aset dan menghapus klaim fiktif', (
-      tester,
-    ) async {
+    testWidgets('menampilkan empty state tanpa data palsu', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: AssetPage()));
       await tester.pump();
 
-      // Memastikan label Aset Bersih telah diganti menjadi Total Nilai Aset
-      expect(find.textContaining('Total Nilai Aset'), findsOneWidget);
-      expect(find.text('Total Aset Bersih'), findsNothing);
-
-      // Memastikan klaim pertumbuhan fiktif telah dihapus
-      expect(find.text('+4.2% bulan ini'), findsNothing);
-
-      // Memastikan keterangan data contoh hadir
-      expect(
-        find.text('Data contoh • belum tersinkron dengan transaksi'),
-        findsOneWidget,
-      );
-
-      // Dataset saat ini: enam kategori, termasuk Lainnya Rp 500.000.
-      expect(find.textContaining('87.000.000'), findsWidgets);
-    });
-
-    testWidgets('filter kategori melalui chip memperbarui total dan daftar', (
-      tester,
-    ) async {
-      await tester.pumpWidget(const MaterialApp(home: AssetPage()));
-      await tester.pump();
-
-      // Pilih chip Investasi
-      final investasiChip = find.widgetWithText(ChoiceChip, 'Investasi');
-      expect(investasiChip, findsOneWidget);
-
-      await tester.ensureVisible(investasiChip);
-      await tester.pumpAndSettle();
-      await tester.tap(investasiChip);
-      await tester.pumpAndSettle();
-
-      // Label total terfilter menjelaskan cakupannya
-      expect(find.text('Total Nilai Aset (Investasi)'), findsOneWidget);
-
-      // Total terfilter menjadi Rp 32.000.000
-      expect(find.textContaining('32.000.000'), findsWidgets);
-      expect(find.text('Kategori: Investasi • 1 aset'), findsOneWidget);
-
-      // Reset filter via chip Semua
-      final semuaChip = find.widgetWithText(ChoiceChip, 'Semua (6)');
-      await tester.scrollUntilVisible(
-        semuaChip,
-        -200,
-        scrollable: find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              widget.axisDirection == AxisDirection.right,
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(semuaChip);
-      await tester.pumpAndSettle();
-
-      // Kembali ke semua aset
-      expect(find.text('Total Nilai Aset (Semua Kategori)'), findsOneWidget);
-      expect(find.textContaining('87.000.000'), findsWidgets);
-      expect(find.text('Mencakup 6 kategori aset contoh'), findsOneWidget);
+      expect(find.text('Belum ada aset'), findsOneWidget);
+      expect(find.textContaining('87.000.000'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
     });
 
     testWidgets('aman dirender pada lebar 320 logical pixels tanpa overflow', (

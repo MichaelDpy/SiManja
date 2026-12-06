@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/mock_data.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:simanja/core/app_state.dart';
 import 'package:simanja/core/theme.dart';
-import 'package:simanja/models/transaction_model.dart';
 import 'package:simanja/screens/data_table_page.dart';
 import 'package:simanja/screens/main_shell.dart';
 
-/// Regresi integrasi A8: keenam tab tidak boleh overflow pada layar sempit,
-/// landscape, skala teks 1,5, serta tema terang/gelap; state tab bertahan
-/// saat rotasi.
+/// Regresi integrasi A8: kelima tab tidak boleh overflow pada layar sempit,
+/// landscape, skala teks hingga 2×, serta tema terang/gelap; state tab
+/// bertahan saat rotasi.
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('id_ID', null);
   });
 
-  setUp(() => AppState.instance.reset());
+  setUp(resetWithFixture);
 
   const sizes = <String, Size>{
     '320x640': Size(320, 640),
@@ -28,7 +28,6 @@ void main() {
     Icons.dashboard_outlined,
     Icons.donut_large_outlined,
     Icons.swap_horiz_outlined,
-    Icons.table_chart_outlined,
     Icons.bar_chart_outlined,
     Icons.person_outline,
   ];
@@ -46,10 +45,10 @@ void main() {
   );
 
   for (final entry in sizes.entries) {
-    for (final scale in [1.0, 1.5]) {
+    for (final scale in [1.0, 1.5, 1.75, 2.0]) {
       for (final dark in [false, true]) {
         final label = '${entry.key}, teks $scale, ${dark ? 'gelap' : 'terang'}';
-        testWidgets('enam tab tanpa overflow: $label', (tester) async {
+        testWidgets('lima tab tanpa overflow: $label', (tester) async {
           tester.view.physicalSize = entry.value;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.reset);
@@ -73,7 +72,7 @@ void main() {
             final finder = find.byIcon(icon);
             if (finder.evaluate().isEmpty) continue;
             await tester.tap(finder.first, warnIfMissed: false);
-            await tester.pump(const Duration(milliseconds: 400));
+            await tester.pump(const Duration(milliseconds: 500));
           }
 
           FlutterError.onError = previous;
@@ -91,8 +90,11 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(app(dark: true));
-    await tester.tap(find.byIcon(Icons.table_chart_outlined));
-    await tester.pump();
+    // Navigasi ke tab Analitik (index 3), lalu sub-tab Tabel.
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tabel'));
+    await tester.pumpAndSettle();
     final before = tester.state(find.byType(DataTablePage));
 
     tester.view.physicalSize = const Size(900, 412);

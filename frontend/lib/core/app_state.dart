@@ -634,19 +634,19 @@ class AppState extends ChangeNotifier {
   @visibleForTesting
   void reset() {
     _clearUserData();
-    name = MockData.dummyUser.name;
-    email = MockData.dummyUser.email;
-    phone = MockData.dummyUser.phone;
-    address = MockData.dummyUser.address;
-    city = MockData.dummyUser.city;
-    job = MockData.dummyUser.job;
-    monthlyIncome = MockData.dummyUser.monthlyIncome;
+    name = '';
+    email = '';
+    phone = '';
+    address = '';
+    city = '';
+    job = '';
+    monthlyIncome = 0;
     photoPath = null;
     notifEnabled = true;
     darkMode = true;
     transactionsLoading = false;
     transactionsError = null;
-    _transactions = List.from(MockData.transactions);
+    _transactions = [];
     _sortTransactions();
     _allowLocalProfile = true;
     _allowLocalTransactions = true;

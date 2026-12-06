@@ -133,6 +133,14 @@ void main() {
       MaterialApp(theme: AppTheme.light, home: const AnalyticsPage()),
     );
     await tester.pumpAndSettle();
+    // Fixture bertanggal Nov 2026; grafik default berakhir di bulan sekarang.
+    final now = DateTime.now();
+    final month = reportFixture().first.date;
+    final back = (now.year - month.year) * 12 + now.month - month.month;
+    for (var i = 0; i < back; i++) {
+      await tester.tap(find.byTooltip('Periode sebelumnya'));
+      await tester.pumpAndSettle();
+    }
     final chart = tester.widget<BarChart>(find.byType(BarChart));
     // Fixture bertanggal 27 Nov 2026; bulan acuan grafik = bulan berjalan,
     // jadi posisi batangnya bergantung tanggal. Total pemasukan semua batang

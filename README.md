@@ -38,9 +38,9 @@ Auth memakai port `9099`, Firestore `8080`, dan UI emulator `http://127.0.0.1:40
 | --- | --- |
 | Android Emulator standar | Default `10.0.2.2` |
 | iOS Simulator, desktop, atau browser pada komputer yang sama | Default `127.0.0.1` |
-| Perangkat fisik | IP LAN komputer, melalui `--dart-define=FIREBASE_EMULATOR_HOST=IP_KOMPUTER` |
+| Perangkat fisik | IP LAN komputer, melalui `--dart-define=FIREBASE_EMULATOR_HOST=IP_KOMPUTER` (perlu host emulator `0.0.0.0` secara manual) |
 
-Perangkat fisik perlu berada pada jaringan yang sama dan dapat mengakses port emulator komputer. Bila mengubah port server, samakan `FIREBASE_AUTH_PORT` dan `FIREBASE_FIRESTORE_PORT` pada `--dart-define`. Akses HTTP emulator Android disiapkan pada konfigurasi **debug**. Target selain Android belum diverifikasi secara manual. Rujukan koneksi: [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite/connect_and_prototype).
+Server emulator kini mengikat ke `127.0.0.1` saja (lihat `backend/firebase.json`), sehingga tidak terbuka tanpa autentikasi ke jaringan lokal. Android Emulator standar tetap berfungsi karena `10.0.2.2` diteruskan ke loopback komputer. Perangkat fisik tidak dapat terhubung pada konfigurasi bawaan; bila memang diperlukan, jalankan emulator dengan host `0.0.0.0` secara manual hanya selama pengujian tersebut, pada jaringan yang Anda percaya. Bila mengubah port server, samakan `FIREBASE_AUTH_PORT` dan `FIREBASE_FIRESTORE_PORT` pada `--dart-define`. Akses HTTP emulator Android disiapkan pada konfigurasi **debug**. Target selain Android belum diverifikasi secara manual. Rujukan koneksi: [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite/connect_and_prototype).
 
 Buat akun demo melalui tombol daftar pada aplikasi atau melalui UI Auth Emulator. Transaksi akun baru memang kosong. Tidak ada seed otomatis dari `MockData`; data contoh hanya boleh ditambahkan secara eksplisit pada emulator. Reset password di emulator menghasilkan tautan lokal, bukan email sungguhan.
 

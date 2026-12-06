@@ -7,9 +7,9 @@
   },
   "scripts": {
     "recovery": "node scripts/recovery-drill.mjs",
-    "emulators": "cd functions && npm install --no-audit --no-fund && cd .. && firebase emulators:start --project demo-simanja",
-    "pretest": "cd functions && npm install --no-audit --no-fund",
-    "test": "firebase emulators:exec --only auth,firestore,functions --project demo-simanja \"node --env-file=test/emulator.env --test --test-concurrency=1 test/*.test.mjs\""
+    "emulators": "npm --prefix functions install --no-audit --no-fund && firebase emulators:start --project demo-simanja",
+    "pretest": "npm --prefix functions install --no-audit --no-fund",
+    "test": "firebase emulators:exec --only auth,firestore,functions --project demo-simanja \"node test/support/test-runner.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
