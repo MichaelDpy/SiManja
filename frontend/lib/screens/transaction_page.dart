@@ -302,6 +302,11 @@ class _TransactionPageState extends State<TransactionPage>
         ],
         bottom: TabBar(
           controller: _tab,
+          // Teks besar: tab bisa digeser agar "Pengeluaran" tidak terpotong.
+          isScrollable: MediaQuery.textScalerOf(context).scale(1) > 1.2,
+          tabAlignment: MediaQuery.textScalerOf(context).scale(1) > 1.2
+              ? TabAlignment.start
+              : null,
           indicatorColor: Theme.of(context).colorScheme.primary,
           labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: AppColors.textMuted,
@@ -603,7 +608,8 @@ class _TxListState extends State<_TxList> {
                 // Nominal + tombol aksi. Flexible + scaleDown menjaga
                 // nominal besar tetap utuh pada layar 320 / teks 1,5.
                 const SizedBox(width: 8),
-                Flexible(
+                SizedBox(
+                  width: 92, // lebar tetap → ⋮ selalu di x yang sama
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
@@ -805,12 +811,12 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
     final ex = widget.existing;
     _descCtrl = TextEditingController(text: ex?.description ?? '');
     _amountCtrl = TextEditingController(
-      text: ex != null ? ex.amount.toStringAsFixed(0) : '',
+      text: _initialAmountText(ex),
     );
     _selectedDate = ex?.date ?? DateTime.now();
     // Snapshot baseline SETELAH controller diisi & tanggal awal ditentukan.
     _initialDescription = (ex?.description ?? '').trim();
-    _initialAmount = (ex != null ? ex.amount.toStringAsFixed(0) : '').trim();
+    _initialAmount = _initialAmountText(ex);
     _initialDate = _selectedDate;
     if (ex != null) {
       // A02: kategori & jenis asal disimpan terpisah dari pilihan baru.
@@ -826,6 +832,14 @@ class _TransactionFormSheetState extends State<_TransactionFormSheet> {
     _descCtrl.addListener(_onFieldChanged);
     _amountCtrl.addListener(_onFieldChanged);
   }
+
+  // Nilai lama tampil dengan titik ribuan, sama seperti hint "1.500.000".
+  static String _initialAmountText(TransactionModel? ex) => ex == null
+      ? ''
+      : ex.amount.toStringAsFixed(0).replaceAllMapped(
+          RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          (_) => '.',
+        );
 
   void _onFieldChanged() => _updateDirty();
 

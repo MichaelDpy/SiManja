@@ -285,44 +285,49 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     final noticesVisible = syncVisible || verifyVisible;
     return SessionScope(
       controller: session,
-      child: Column(
-        children: [
-          // Pemberitahuan atas berbagi satu safe area. Saat tampil, padding
-          // atas halaman di bawahnya dihapus agar tidak ada jarak ganda;
-          // struktur pohon tetap sama sehingga state tab tidak hilang.
-          if (noticesVisible)
-            SafeArea(
-              bottom: false,
+      // Area di belakang status bar (padding SafeArea pemberitahuan) tidak
+      // dicat widget mana pun, jadi tampil hitam di tema terang.
+      child: ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: Column(
+          children: [
+            // Pemberitahuan atas berbagi satu safe area. Saat tampil, padding
+            // atas halaman di bawahnya dihapus agar tidak ada jarak ganda;
+            // struktur pohon tetap sama sehingga state tab tidak hilang.
+            if (noticesVisible)
+              SafeArea(
+                bottom: false,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (syncVisible) TransactionSyncStatus(state: state),
+                      if (verifyVisible)
+                        EmailVerificationBanner(
+                          key: ValueKey('verify-$uid'),
+                          session: session,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            Expanded(
+              key: const ValueKey('session-body'),
               child: MediaQuery.removePadding(
                 context: context,
-                removeTop: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (syncVisible) TransactionSyncStatus(state: state),
-                    if (verifyVisible)
-                      EmailVerificationBanner(
-                        key: ValueKey('verify-$uid'),
-                        session: session,
-                      ),
-                  ],
+                removeTop: noticesVisible,
+                child: KeyedSubtree(
+                  key: ValueKey(uid),
+                  child: widget.homeBuilder == null
+                      ? const MainShell()
+                      : Builder(builder: widget.homeBuilder!),
                 ),
               ),
             ),
-          Expanded(
-            key: const ValueKey('session-body'),
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: noticesVisible,
-              child: KeyedSubtree(
-                key: ValueKey(uid),
-                child: widget.homeBuilder == null
-                    ? const MainShell()
-                    : Builder(builder: widget.homeBuilder!),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

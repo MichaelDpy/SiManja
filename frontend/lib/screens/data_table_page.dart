@@ -18,7 +18,7 @@ final _currencyFmt = NumberFormat.currency(
   symbol: 'Rp ',
   decimalDigits: 0,
 );
-final _dateFmt = DateFormat('dd/MM/yy');
+final _dateFmt = DateFormat('dd/MM/yyyy');
 
 // ── Filter periode ────────────────────────────────────────────────────────
 
@@ -609,14 +609,14 @@ class _DataTablePageState extends State<DataTablePage> {
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               // Lebar pasti: scroll horizontal memberi constraint tak terbatas.
-              // 430 = kolom 36 + 160 + 140 + 70, ditambah padding 24.
+              // 328 = kolom 28 + 108 + 100 + 68, ditambah padding 24 (muat di 360dp).
               constraints: BoxConstraints(
                 minWidth: (constraints.maxWidth - 32).clamp(
-                  430.0,
+                  328.0,
                   double.infinity,
                 ),
                 maxWidth: (constraints.maxWidth - 32).clamp(
-                  430.0,
+                  328.0,
                   double.infinity,
                 ),
               ),
@@ -659,7 +659,7 @@ class _DataTablePageState extends State<DataTablePage> {
                           children: [
                             // No — mengikuti urutan tampilan
                             SizedBox(
-                              width: 36,
+                              width: 28,
                               child: Text(
                                 '${_report.firstRow + idx}',
                                 style: GoogleFonts.lato(
@@ -670,7 +670,7 @@ class _DataTablePageState extends State<DataTablePage> {
                             ),
                             // Kategori + keterangan
                             SizedBox(
-                              width: 160,
+                              width: 108,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -701,21 +701,25 @@ class _DataTablePageState extends State<DataTablePage> {
                               message:
                                   '$sign${_currencyFmt.rupiah(signed.abs())}',
                               child: SizedBox(
-                                width: 140,
-                                child: Text(
-                                  '$sign${_currencyFmt.rupiah(signed.abs())}',
-                                  style: GoogleFonts.lato(
-                                    color: amtColor,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                width: 100,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '$sign${_currencyFmt.rupiah(signed.abs())}',
+                                    style: GoogleFonts.lato(
+                                      color: amtColor,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),
                             // Tanggal
                             SizedBox(
-                              width: 70,
+                              width: 68,
                               child: Text(
                                 _dateFmt.format(tx.date),
                                 style: GoogleFonts.lato(
@@ -817,7 +821,7 @@ class _TableHeader extends StatelessWidget {
         children: [
           _HeaderCell(
             label: 'No',
-            width: 36,
+            width: 28,
             col: _SortCol.no,
             sortCol: sortCol,
             asc: ascending,
@@ -825,7 +829,7 @@ class _TableHeader extends StatelessWidget {
           ),
           _HeaderCell(
             label: 'Kategori',
-            width: 160,
+            width: 108,
             col: _SortCol.kategori,
             sortCol: sortCol,
             asc: ascending,
@@ -833,7 +837,7 @@ class _TableHeader extends StatelessWidget {
           ),
           _HeaderCell(
             label: 'Jumlah',
-            width: 140,
+            width: 100,
             col: _SortCol.jumlah,
             sortCol: sortCol,
             asc: ascending,
@@ -841,7 +845,7 @@ class _TableHeader extends StatelessWidget {
           ),
           _HeaderCell(
             label: 'Tgl',
-            width: 70,
+            width: 68,
             col: _SortCol.tanggal,
             sortCol: sortCol,
             asc: ascending,
@@ -930,9 +934,9 @@ class _TableFooter extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const SizedBox(width: 36),
+          const SizedBox(width: 28),
           SizedBox(
-            width: 160,
+            width: 108,
             child: Text(
               'TOTAL ($periodLabel)',
               style: GoogleFonts.lato(
@@ -943,18 +947,22 @@ class _TableFooter extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 140,
-            child: Text(
-              '${netPositive ? '+' : '−'}${_currencyFmt.rupiah(net.abs())}',
-              style: GoogleFonts.lato(
-                color: netPositive ? AppColors.incomeColor(Theme.of(context).brightness) : AppColors.expense,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
+            width: 100,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${netPositive ? '+' : '−'}${_currencyFmt.rupiah(net.abs())}',
+                style: GoogleFonts.lato(
+                  color: netPositive ? AppColors.incomeColor(Theme.of(context).brightness) : AppColors.expense,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 1,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: 70),
+          const SizedBox(width: 68),
         ],
       ),
     );

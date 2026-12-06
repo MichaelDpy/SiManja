@@ -46,6 +46,18 @@ String _axisLabel(double v) {
   return v.toStringAsFixed(0);
 }
 
+/// Bulatkan interval sumbu ke 1/2/5 × 10^n supaya label kelipatan konsisten.
+@visibleForTesting
+double niceAxisInterval(double raw) {
+  if (!raw.isFinite || raw <= 0) return 1;
+  var p = 1.0;
+  while (p * 10 <= raw) {
+    p *= 10;
+  }
+  final n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
 // ── AnalyticsPage ─────────────────────────────────────────────────────────
 
 class AnalyticsPage extends StatefulWidget {
@@ -310,7 +322,9 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     );
     final chartMax = maxVal * 1.25;
     // interval tidak boleh nol — fl_chart crash jika nol
-    final interval = (chartMax / 4).ceilToDouble().clamp(1.0, double.infinity);
+    final interval = niceAxisInterval(
+      (chartMax / 4).ceilToDouble().clamp(1.0, double.infinity),
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -700,6 +714,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
+                        interval: 1,
                         getTitlesWidget: (v, meta) {
                           final idx = v.toInt();
                           if (idx < 0 || idx >= series.length) {

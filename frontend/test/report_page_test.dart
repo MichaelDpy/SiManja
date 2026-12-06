@@ -123,6 +123,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('analytics: pengeluaran bulan ini tampil di rincian', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    TransactionModel mk(String id, double a, bool inc) => TransactionModel(
+      id: id,
+      category: inc ? 'Gaji' : 'Makan',
+      description: id,
+      amount: a,
+      isIncome: inc,
+      date: today,
+    );
+    final state = AppState.instance..clearSession();
+    state.useProfileRepository(MemoryProfiles());
+    state.useTransactionRepository(
+      MemoryHistory()
+        ..rows['A'] = [mk('i', 5000000, true), mk('e1', 5000, false), mk('e2', 150000, false)],
+    );
+    await state.beginSession('A', 'a@example.test');
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.light, home: const AnalyticsPage()),
+    );
+    await tester.pumpAndSettle();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      state.clearSession();
+    });
+    expect(find.text('Belum ada pengeluaran pada periode ini'), findsNothing);
+  });
+
   testWidgets('analytics receives every row after paging the table', (
     tester,
   ) async {

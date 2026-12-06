@@ -36,6 +36,12 @@ void main() async {
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
 
+  // Tanpa edge-to-edge, UI Flutter berhenti di bawah status bar dan area itu
+  // memperlihatkan `windowBackground` native. Saat mode gelap sistem aktif,
+  // `values-night` memakai Theme.Black sehingga muncul strip hitam di atas
+  // layar meski tema aplikasi terang, dan ikon gelap jadi tak terlihat.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
   // Status bar awal: ikon gelap untuk splash yang berlatar putih.
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(

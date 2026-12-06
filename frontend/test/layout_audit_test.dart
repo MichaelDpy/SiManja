@@ -82,6 +82,28 @@ void main() {
     }
   }
 
+  testWidgets('landscape 800x300 teks 1,5: rail bisa di-scroll ke Profil', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 300);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(dark: false, scale: 1.5));
+    await tester.pump();
+    final profil = find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.text('Profil'),
+    );
+    await tester.ensureVisible(profil);
+    await tester.pumpAndSettle();
+    await tester.tap(profil);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
+      4,
+    );
+  });
+
   testWidgets('state tab bertahan saat rotasi portrait ↔ landscape', (
     tester,
   ) async {

@@ -53,12 +53,36 @@ abstract final class FirebaseBootstrap {
   static Future<void> initialize() async {
     try {
       await _initialize();
-    } catch (error) {
+    } catch (error, stack) {
       AppDiagnostics.instance.recordError(
         error,
         operation: DiagnosticOperation.bootstrap,
       );
+      // Hanya debug: pesan/stack mentah tidak boleh bocor di rilis.
+      if (kDebugMode) debugPrint('Bootstrap gagal: $error\n$stack');
       rethrow;
+    }
+  }
+
+  /// Opsi placeholder untuk app [DEFAULT] saat memakai emulator demo.
+  /// Nilainya sengaja bukan kredensial nyata: app ini tidak pernah dipakai
+  /// untuk trafik, hanya supaya plugin punya [DEFAULT] yang bisa dibaca.
+  static FirebaseOptions _demoDefaultOptions(
+    FirebaseEnvironmentConfig config,
+  ) => FirebaseOptions(
+    apiKey: 'demo-api-key',
+    appId: '1:000000000000:android:0000000000000000',
+    messagingSenderId: '000000000000',
+    projectId: config.projectId,
+  );
+
+  /// Menelan `duplicate-app`; error lain dilempar ulang.
+  @visibleForTesting
+  static Future<void> ensureDemoDefaultApp(Future<void> Function() init) async {
+    try {
+      await init();
+    } on FirebaseException catch (error) {
+      if (error.code != 'duplicate-app') rethrow;
     }
   }
 
@@ -103,6 +127,14 @@ abstract final class FirebaseBootstrap {
         _app ??= await Firebase.initializeApp(
           name: _emulatorAppName,
           demoProjectId: config.projectId,
+        );
+        // Plugin Firestore/Functions menyentuh app [DEFAULT] saat membuat
+        // platform instance, sekalipun dipakai lewat `instanceFor`. Tanpa
+        // google-services.json yang valid, [DEFAULT] tidak pernah ada dan
+        // plugin melempar `core/no-app`. Siapkan [DEFAULT] demo sebagai
+        // cadangan; seluruh trafik tetap lewat app emulator di atas.
+        await ensureDemoDefaultApp(
+          () => Firebase.initializeApp(options: _demoDefaultOptions(config)),
         );
       } else if (existing != null &&
           existing.options.projectId != config.projectId) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
+import '../core/app_diagnostics.dart';
 import '../core/firebase_bootstrap.dart';
 import '../core/firebase_environment.dart';
 import 'splash_page.dart';
@@ -130,6 +131,9 @@ class _InitErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final emulator = FirebaseBootstrap.useEmulators;
+    final diag = AppDiagnostics.instance.events
+        .where((e) => e.operation == DiagnosticOperation.bootstrap)
+        .lastOrNull;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -152,6 +156,14 @@ class _InitErrorView extends StatelessWidget {
                       : 'Periksa koneksi internet, lalu coba lagi.',
                   textAlign: TextAlign.center,
                 ),
+                if (diag != null) ...[
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    'Kode: ${diag.code}\nID: ${diag.correlationId}',
+                    textAlign: TextAlign.center,
+                    key: const Key('bootstrap-diag'),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: onRetry,

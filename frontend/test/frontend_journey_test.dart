@@ -107,8 +107,9 @@ void main() {
     // ── A: edit transaksi ────────────────────────────────────────────────
     await _click(
       tester,
-      find.bySemanticsLabel('Edit transaksi Journey A').first,
+      find.byTooltip('Opsi transaksi').first,
     );
+    await _click(tester, find.text('Edit'));
     await tester.enterText(_input('Keterangan'), 'Journey A edit');
     await _click(
       tester,
@@ -119,7 +120,8 @@ void main() {
     expect(state.transactions.single.isIncome, isTrue);
 
     // ── A: Data (filter pencarian) ───────────────────────────────────────
-    await _click(tester, _tab('Data'));
+    await _click(tester, _tab('Analitik'));
+    await _click(tester, find.text('Tabel'));
     await tester.enterText(find.byKey(const ValueKey('report-search')), 'edit');
     await tester.pumpAndSettle();
     expect(find.textContaining('Journey A edit'), findsWidgets);
@@ -133,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // ── A: Analitik memuat data akun ─────────────────────────────────────
-    await _click(tester, _tab('Analitik'));
+    await _click(tester, find.text('Grafik'));
     final chart = tester.widget<BarChart>(find.byType(BarChart).first);
     final income = chart.data.barGroups
         .map((g) => g.barRods.first.toY)
@@ -162,11 +164,11 @@ void main() {
     expect(find.text('Journey A edit'), findsWidgets);
     // Spinner di tombol hapus berputar selama dialog konfirmasi terbuka,
     // jadi pakai pump berdurasi, bukan pumpAndSettle.
-    final delete = find
-        .bySemanticsLabel('Hapus transaksi Journey A edit')
-        .first;
-    await tester.ensureVisible(delete);
-    await tester.tap(delete);
+    await _click(
+      tester,
+      find.byTooltip('Opsi transaksi').first,
+    );
+    await tester.tap(find.text('Hapus'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Hapus Transaksi?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Hapus'));

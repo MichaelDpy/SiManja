@@ -310,10 +310,10 @@ class _LoginPageState extends State<LoginPage> {
                     key: const Key('login-submit'),
                     onPressed: _isLoading ? null : _login,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.teal,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       // A1-12: gunakan onPrimary dari theme — dark di light, light di dark
                       foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      disabledBackgroundColor: AppColors.teal.withValues(
+                      disabledBackgroundColor: Theme.of(context).colorScheme.primary.withValues(
                         alpha: 0.38,
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 16),

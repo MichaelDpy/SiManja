@@ -1102,18 +1102,22 @@ class _BalanceStat extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
 
+    // Teks besar: ikon dibuang supaya label ("Pengeluaran") tidak terpotong.
+    final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
     return Row(
       children: [
-        Container(
-          width: 26,
-          height: 26,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(8),
+        if (!bigText) ...[
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: color, size: 14),
           ),
-          child: Icon(icon, color: color, size: 14),
-        ),
-        const SizedBox(width: 6),
+          const SizedBox(width: 6),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1212,7 +1216,7 @@ class _TransactionTile extends StatelessWidget {
                         color: cs.onSurfaceVariant,
                         fontSize: 11,
                       ),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
