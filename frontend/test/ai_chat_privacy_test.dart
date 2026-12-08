@@ -12,6 +12,7 @@ void main() {
   late AiChatController chat;
   Future<void> tick() => Future<void>.delayed(Duration.zero);
   setUp(() async {
+    AiChatController.retryCooldown = Duration.zero;
     fixture = ChatSessionFixture();
     gateway = ControlledAiChatGateway();
     await tick();

@@ -46,8 +46,8 @@ class _AiChatPrivacyDialogState extends State<AiChatPrivacyDialog> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Jika Anda setuju, pesan yang Anda tulis dan sebagian riwayat percakapan '
-                    'akan dikirim ke layanan AI. Profil dan transaksi tidak diambil otomatis. '
+                    'Jika kamu setuju, data yang dirinci di bawah dikirim ke Google. '
+                    'Profil dan transaksi tidak diambil otomatis. '
                     'Jangan masukkan kata sandi, token, nomor rekening, atau data pribadi yang tidak diperlukan.',
                   ),
                   const SizedBox(height: 12),
@@ -57,6 +57,16 @@ class _AiChatPrivacyDialogState extends State<AiChatPrivacyDialog> {
                     'Data yang sudah terkirim tidak otomatis terhapus dari layanan.',
                   ),
                   const SizedBox(height: 12),
+                  if (ready && !chat.hasConsent && !_checked) ...[
+                    Text(
+                      'Gulir ke bawah dan centang persetujuan untuk melanjutkan.',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (ready) ...[
                     Text(
                       'Provider: ${_disclosure!.provider}\nModel: ${_disclosure.model}',

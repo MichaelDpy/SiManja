@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:simanja/models/ai_chat_message.dart';
 import 'package:simanja/services/ai_chat_controller.dart';
 import 'package:simanja/services/ai_chat_gateway.dart';
+import 'package:simanja/services/cloud_ai_chat_gateway.dart';
 
 import 'support/ai_chat_fixture.dart';
 
@@ -12,6 +13,7 @@ void main() {
   late ControlledAiChatGateway gateway;
   late AiChatController chat;
   setUp(() async {
+    AiChatController.retryCooldown = Duration.zero;
     fixture = ChatSessionFixture();
     gateway = ControlledAiChatGateway();
     await tick();
@@ -55,7 +57,7 @@ void main() {
     expect(gateway.requests.single.prompt, 'Pertanyaan\nbaris kedua');
     expect(chat.messages, hasLength(1));
     chat.setDraft('Cannot edit while pending');
-    expect(chat.draft, '  Pertanyaan\nbaris kedua  ');
+    expect(chat.draft, '', reason: 'kotak kosong segera setelah kirim');
     gateway.fail(0, StateError('private@example.test token=secret'));
     await first;
     expect(chat.error, isNot(contains('secret')));
@@ -75,6 +77,52 @@ void main() {
     expect(chat.error, isNull);
     expect(() => chat.messages.clear(), throwsUnsupportedError);
     expect(() => gateway.requests[1].history.clear(), throwsUnsupportedError);
+  });
+
+  test('UI prompt limit equals gateway limit (1000)', () {
+    expect(AiChatController.maxPromptLength, CloudAiChatGateway.maxPrompt);
+    expect(AiChatController.promptTooLongMessage, contains('1.000'));
+  });
+
+  test('retry is capped and warns that it spends daily quota', () async {
+    chat.setDraft('Q');
+    final first = chat.send();
+    gateway.fail(0, const AiChatException(AiChatFailure.unavailable));
+    await first;
+    expect(chat.error, contains('jatah'));
+    for (var i = 1; i <= AiChatController.maxRetries; i++) {
+      expect(chat.canRetry, isTrue);
+      final r = chat.retry();
+      gateway.fail(i, const AiChatException(AiChatFailure.unavailable));
+      await r;
+    }
+    expect(chat.canRetry, isFalse);
+    await chat.send();
+    expect(gateway.requests, hasLength(1 + AiChatController.maxRetries));
+  });
+
+  test('cooldown blocks immediate retry', () async {
+    AiChatController.retryCooldown = const Duration(seconds: 30);
+    chat.setDraft('Q');
+    final first = chat.send();
+    gateway.fail(0, const AiChatException(AiChatFailure.network));
+    await first;
+    expect(chat.canRetry, isFalse);
+    await chat.send();
+    expect(gateway.requests, hasLength(1));
+  });
+
+  test('resource-exhausted never calls the server again', () async {
+    chat.setDraft('Q');
+    final first = chat.send();
+    gateway.fail(0, const AiChatException(AiChatFailure.rateLimited));
+    await first;
+    expect(chat.canRetry, isFalse);
+    await chat.send();
+    chat.setDraft('Lain');
+    await chat.send();
+    expect(gateway.requests, hasLength(1));
+    expect(chat.error, contains('Kuota'));
   });
 
   test('editing a failed prompt replaces only the failed turn and gets a new local request ID', () async {

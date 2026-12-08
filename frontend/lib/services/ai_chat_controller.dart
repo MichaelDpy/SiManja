@@ -19,7 +19,13 @@ class AiChatController extends ChangeNotifier {
     session.addListener(_sessionChanged);
   }
 
-  static const maxPromptLength = 2000;
+  // Harus sama dengan CloudAiChatGateway.maxPrompt (dijaga test).
+  static const maxPromptLength = 1000;
+  static const promptTooLongMessage = 'Pesan maksimal 1.000 karakter.';
+  static const maxRetries = 2;
+  // Tiap kirim ulang memakai 1 jatah harian di server (tanpa dedup).
+  static Duration retryCooldown = const Duration(seconds: 5);
+  static const _quotaFallback = Duration(minutes: 30);
   static const maxReplyLength = 8000;
   static const maxTurns = 20;
   static const maxHistoryMessages = 12;
@@ -42,6 +48,10 @@ class AiChatController extends ChangeNotifier {
   AiChatRequest? _failed;
   Completer<AiChatReply>? _waiting;
   Timer? _timeout;
+  Timer? _cooldownTimer;
+  DateTime? _retryAt;
+  DateTime? _quotaUntil;
+  int _retries = 0;
   AiChatDisclosure? _consent;
   final _reportStatus = <String, AiChatReportStatus>{};
   final _reportErrors = <String, String>{};
@@ -73,8 +83,15 @@ class AiChatController extends ChangeNotifier {
       !conversationFull &&
       _draft.trim().isNotEmpty &&
       _draft.length <= maxPromptLength;
+  bool get quotaExhausted =>
+      _quotaUntil != null && DateTime.now().isBefore(_quotaUntil!);
   bool get canRetry =>
-      canSend && _failed != null && _draft.trim() == _failed!.prompt;
+      canSend &&
+      !quotaExhausted &&
+      _failed != null &&
+      _draft.trim() == _failed!.prompt &&
+      _retries < maxRetries &&
+      (_retryAt == null || !DateTime.now().isBefore(_retryAt!));
 
   String get accessMessage => session.state.dataAccessSuspended
       ? 'Asisten tidak tersedia selama penghapusan akun diproses.'
@@ -120,6 +137,11 @@ class AiChatController extends ChangeNotifier {
     if (resetConsent) _consent = null;
     _timeout?.cancel();
     _timeout = null;
+    _cooldownTimer?.cancel();
+    _cooldownTimer = null;
+    _retryAt = null;
+    _retries = 0;
+    if (resetConsent) _quotaUntil = null;
     final waiting = _waiting;
     _waiting = null;
     if (waiting != null && !waiting.isCompleted) {
@@ -264,13 +286,28 @@ class AiChatController extends ChangeNotifier {
           : prompt.isEmpty
           ? 'Tulis pesan terlebih dahulu.'
           : _draft.length > maxPromptLength
-          ? 'Pesan maksimal 2.000 karakter.'
+          ? promptTooLongMessage
           : 'Percakapan sudah penuh. Mulai percakapan baru untuk melanjutkan.';
       notifyListeners();
       return;
     }
+    final isRetry = _failed?.prompt == prompt;
+    // Cegah panggilan server yang pasti sia-sia / memboroskan jatah.
+    if (quotaExhausted ||
+        (isRetry &&
+            (_retries >= maxRetries ||
+                (_retryAt != null && DateTime.now().isBefore(_retryAt!))))) {
+      _error = quotaExhausted
+          ? aiChatErrorMessage(AiChatFailure.rateLimited, resetAt: _quotaUntil)
+          : _retries >= maxRetries
+          ? 'Sudah dicoba ulang $maxRetries kali. Ubah pesanmu atau coba beberapa saat lagi; tiap percobaan memakai jatah harian.'
+          : 'Tunggu beberapa detik sebelum mencoba lagi.';
+      notifyListeners();
+      return;
+    }
+    if (isRetry) _retries++;
     final history = _history();
-    final request = _failed?.prompt == prompt
+    final request = isRetry
         ? _failed!
         : AiChatRequest(
             requestId: _newId(),
@@ -279,6 +316,7 @@ class AiChatController extends ChangeNotifier {
             disclosureVersion: _consent!.version,
             history: history,
           );
+    if (!isRetry) _retries = 0;
     if (_failed != null) {
       _messages.removeWhere((m) => m.id == _failed!.requestId);
     }
@@ -288,6 +326,9 @@ class AiChatController extends ChangeNotifier {
     );
     _pending = true;
     _error = null;
+    // Kosongkan kotak ketik segera; dipulihkan di catch bila gagal.
+    final typed = _draft;
+    _draft = '';
     final epoch = _epoch,
         attempt = ++_attempt,
         uid = _uid,
@@ -316,18 +357,31 @@ class AiChatController extends ChangeNotifier {
           text: answer.text.trim(),
         ),
       );
-      _draft = '';
     } catch (failure) {
       _synchronize();
       if (!_current(epoch, attempt, uid, revision)) return;
       _failed = request;
-      _error = aiChatErrorMessage(
-        failure is TimeoutException
-            ? AiChatFailure.timeout
-            : failure is AiChatException
-            ? failure.kind
-            : AiChatFailure.unknown,
-      );
+      _draft = typed; // gagal: tulisan pengguna dikembalikan
+      final kind = failure is TimeoutException
+          ? AiChatFailure.timeout
+          : failure is AiChatException
+          ? failure.kind
+          : AiChatFailure.unknown;
+      
+      final resetAt = failure is AiChatException ? failure.resetAt : null;
+      if (kind == AiChatFailure.rateLimited) {
+        _quotaUntil = resetAt ?? DateTime.now().add(_quotaFallback);
+      } else {
+        _retryAt = DateTime.now().add(retryCooldown);
+        _cooldownTimer?.cancel();
+        _cooldownTimer = Timer(retryCooldown, () {
+          if (!_disposed) notifyListeners();
+        });
+      }
+      _error = aiChatErrorMessage(kind, resetAt: resetAt);
+      if (_retryable(kind) && _retries < maxRetries) {
+        _error = '$_error Mencoba lagi memakai 1 dari 20 jatah pesan harian.';
+      }
     } finally {
       if (_current(epoch, attempt, uid, revision)) {
         _pending = false;
@@ -335,6 +389,12 @@ class AiChatController extends ChangeNotifier {
       }
     }
   }
+
+  bool _retryable(AiChatFailure k) =>
+      k != AiChatFailure.rateLimited &&
+      k != AiChatFailure.invalidRequest &&
+      k != AiChatFailure.unauthenticated &&
+      k != AiChatFailure.forbidden;
 
   bool canReport(String responseId) =>
       authorized &&
@@ -418,7 +478,7 @@ class AiChatController extends ChangeNotifier {
       if (!current()) return;
       _reportStatus[responseId] = AiChatReportStatus.failed;
       _reportErrors[responseId] =
-          'Penerimaan laporan belum terkonfirmasi. Anda dapat mencoba lagi.';
+          'Penerimaan laporan belum terkonfirmasi. kamu dapat mencoba lagi.';
     } finally {
       timer.cancel();
       if (current()) {

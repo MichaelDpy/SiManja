@@ -733,7 +733,7 @@ String authErrorMessage(Object error) {
       'weak-password' || 'password-does-not-meet-requirements' =>
         passwordPolicyMessage(error.message),
       'network-request-failed' =>
-        'Koneksi gagal. Periksa jaringan atau emulator, lalu coba lagi.',
+        'Koneksi gagal. Periksa jaringan, lalu coba lagi.',
       'too-many-requests' || 'quota-exceeded' =>
         'Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.',
       'user-disabled' =>

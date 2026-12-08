@@ -51,7 +51,7 @@ class _AiChatReportDialogState extends State<AiChatReportDialog> {
                   const SizedBox(height: 12),
                   const Text(
                     'Laporan menyertakan kategori dan ID permintaan/jawaban. '
-                    'Pesan Anda, profil, dan seluruh riwayat tidak disertakan.',
+                    'Pesanmu, profil, dan seluruh riwayat tidak disertakan.',
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<AiChatReportReason>(
@@ -83,7 +83,7 @@ class _AiChatReportDialogState extends State<AiChatReportDialog> {
                               setState(() => _includeAnswer = value ?? false),
                     title: const Text('Sertakan isi jawaban ini'),
                     subtitle: Text(
-                      'Opsional. Jawaban dapat mengandung data pribadi; kirim hanya jika Anda setuju.',
+                      'Opsional. Jawaban dapat mengandung data pribadi; kirim hanya jika kamu setuju.',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),

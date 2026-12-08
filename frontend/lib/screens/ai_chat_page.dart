@@ -7,6 +7,7 @@ import '../core/session_controller.dart';
 import '../models/ai_chat_message.dart';
 import '../models/ai_chat_privacy.dart';
 import '../services/ai_chat_controller.dart';
+import '../services/strip_markdown.dart';
 import '../services/ai_chat_gateway.dart';
 import '../widgets/session_scope.dart';
 import 'ai_chat_privacy_dialog.dart';
@@ -282,7 +283,7 @@ class _AiChatPageState extends State<AiChatPage> {
                               if (!chat.configured)
                                 _notice(
                                   title: 'Asisten AI belum terhubung',
-                                  body: 'Layanan AI belum dikonfigurasi. Anda dapat menyiapkan draft; pesan belum akan dikirim.',
+                                  body: 'Layanan AI belum dikonfigurasi. kamu dapat menyiapkan draft; pesan belum akan dikirim.',
                                   icon: Icons.info_outline,
                                 ),
                               if (chat.configured && !chat.hasConsent)
@@ -395,7 +396,7 @@ class _AiChatPageState extends State<AiChatPage> {
                                           onSubmitted: (_) => _send(),
                                           decoration: InputDecoration(
                                             labelText: 'Pesan',
-                                            hintText: 'Tulis pertanyaan Anda',
+                                            hintText: 'Tulis pertanyaanmu',
                                             alignLabelWithHint: true,
                                             counterText:
                                                 '${chat.draft.length}/${AiChatController.maxPromptLength}',
@@ -406,7 +407,7 @@ class _AiChatPageState extends State<AiChatPage> {
                                                 chat.draft.length >
                                                     AiChatController
                                                         .maxPromptLength
-                                                ? 'Pesan maksimal 2.000 karakter.'
+                                                ? AiChatController.promptTooLongMessage
                                                 : null,
                                           ),
                                         ),
@@ -515,7 +516,7 @@ class _AiChatPageState extends State<AiChatPage> {
         const Icon(Icons.chat_bubble_outline, size: 36),
         const SizedBox(height: 12),
         Text(
-          'Apa yang ingin Anda tanyakan?',
+          'Apa yang ingin kamu tanyakan?',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
@@ -571,8 +572,8 @@ class _AiChatPageState extends State<AiChatPage> {
                     ?.copyWith(color: color),
               ),
               const SizedBox(height: 8),
-              SelectableText(message.text, style: TextStyle(color: color)),
-              if (!user) ...[
+              SelectableText(user ? message.text : stripMarkdown(message.text), style: TextStyle(color: color)),
+              if (!user && (_chat?.reportsAvailable ?? false)) ...[
                 const SizedBox(height: 8),
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: color),

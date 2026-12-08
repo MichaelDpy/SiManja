@@ -29,6 +29,8 @@ void main() {
 
   // ── B06 login Google ────────────────────────────────────────────────────
   group('B06 login Google', () {
+    const unavailable = 'Login Google belum dikonfigurasi di aplikasi ini.';
+
     Future<void> pumpLogin(WidgetTester tester, SessionAuth auth) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -46,9 +48,28 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('tidak ditawarkan bila belum dikonfigurasi', (tester) async {
+    testWidgets('belum dikonfigurasi: tampil, nonaktif, beralasan', (tester) async {
       await pumpLogin(tester, SessionAuth());
-      expect(find.byKey(const Key('login-google')), findsNothing);
+      expect(find.text('Masuk dengan Google'), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('login-google')))
+            .onPressed,
+        isNull,
+      );
+      expect(find.text(unavailable), findsOneWidget);
+    });
+
+    testWidgets('tersedia: tampil, aktif, tanpa teks alasan', (tester) async {
+      await pumpLogin(tester, SessionAuth()..googleSignInAvailable = true);
+      expect(find.text('Masuk dengan Google'), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('login-google')))
+            .onPressed,
+        isNotNull,
+      );
+      expect(find.text(unavailable), findsNothing);
     });
 
     testWidgets('berhasil hanya setelah layanan selesai, tanpa tap ganda', (
@@ -84,6 +105,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
       expect(find.text('Dibatalkan.'), findsNothing);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
       expect(
         tester
             .widget<OutlinedButton>(find.byKey(const Key('login-google')))

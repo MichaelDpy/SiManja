@@ -142,6 +142,9 @@ class AppState extends ChangeNotifier {
   }
 
   String? sessionUid;
+
+  /// Logout sudah pasti. false + uid null = sesi belum diketahui.
+  bool signedOut = false;
   int _sessionRevision = 0;
   int get sessionRevision => _sessionRevision;
   bool _dataAccessSuspended = false;
@@ -175,6 +178,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> beginSession(String uid, String authEmail) {
     if (_dataAccessSuspended && sessionUid == uid) return Future.value();
+    signedOut = false;
     if (sessionUid != uid) {
       _clearUserData();
       sessionUid = uid;
@@ -327,8 +331,9 @@ class AppState extends ChangeNotifier {
   }
 
   /// Logout tidak memuat fixture. Tema tetap preferensi perangkat pada tahap ini.
-  Future<bool> clearSession() {
+  Future<bool> clearSession({bool confirmed = true}) {
     _clearUserData();
+    signedOut = confirmed;
     notifyListeners();
     return _lastLocalFileCleanup;
   }

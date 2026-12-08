@@ -109,7 +109,7 @@ class SessionController extends ChangeNotifier {
     user = null;
     checking = false;
     error = 'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.';
-    state.clearSession();
+    state.clearSession(confirmed: false);
     AppDiagnostics.instance.recordError(
       cause ?? StateError('Auth stream ended'),
       operation: DiagnosticOperation.authStream,

@@ -161,12 +161,14 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner>
         alpha: 0.6,
       ),
       textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      visualDensity: VisualDensity.compact,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
 
     return Material(
       color: colors.secondaryContainer,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -205,12 +207,12 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner>
               Padding(
                 padding: const EdgeInsets.only(left: 28, top: 4),
                 child: Text(
-                  'Verifikasi agar password tetap berlaku bila nanti Anda '
-                  'masuk dengan Google memakai email yang sama.',
+                  'Verifikasi agar password tetap berlaku bila masuk '
+                  'dengan Google.',
                   key: const Key('verify-google-note'),
                   style: TextStyle(
                     color: colors.onSecondaryContainer,
-                    fontSize: 12,
+                    fontSize: 11,
                   ),
                 ),
               ),

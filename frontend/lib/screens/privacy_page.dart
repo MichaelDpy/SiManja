@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../models/ai_chat_privacy.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../core/theme.dart';
@@ -102,10 +104,14 @@ class PrivacyPage extends StatelessWidget {
                   icon: Icons.chat_bubble_outline,
                   title: 'Asisten SIMANJA',
                   detail:
-                      'Interface chat dapat dibuka dari Profil. Layanan AI dan '
-                      'pengiriman laporan belum diaktifkan. Draft hanya ada '
-                      'sementara di halaman chat dan dihapus ketika halaman '
-                      'ditutup atau sesi akun berubah.',
+                      'Chat dapat dibuka dari Profil dan baru berjalan setelah '
+                      'kamu menyetujui dialog persetujuan. '
+                      '$aiChatProcessingText Penyedia: Google (Gemini API), '
+                      '$aiChatModelLabel. Berapa lama Google menyimpan pesan tidak kami kontrol dan '
+                      'tidak bisa kami jamin. Pelaporan jawaban belum '
+                      'tersedia. Di perangkat, riwayat chat hanya sementara '
+                      'dan dihapus ketika halaman ditutup atau sesi akun '
+                      'berubah.',
                 ),
                 _DataItem(
                   icon: Icons.delete_outline,

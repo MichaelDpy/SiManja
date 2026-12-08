@@ -12,6 +12,9 @@ import '../models/user_profile.dart';
 import '../models/record_version.dart';
 import '../models/sync_failure.dart';
 import '../services/auth_service.dart';
+import '../services/cloud_ai_chat_gateway.dart';
+import '../services/report_notifications.dart';
+import '../widgets/report_notification_settings.dart';
 import '../widgets/local_avatar.dart';
 import '../widgets/session_scope.dart';
 import 'ai_chat_page.dart';
@@ -623,13 +626,17 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     _SwitchRow(
                       icon: Icons.notifications_outlined,
-                      label: 'Notifikasi Transaksi',
-                      subtitle: 'Pengingat transaksi dalam aplikasi',
+                      label: 'Ringkasan Aktivitas',
+                      subtitle: 'Lonceng dan ringkasan di dalam aplikasi, bukan notifikasi HP',
                       value: AppState.instance.notifEnabled,
                       onChanged: state.profileSaving
                           ? null
                           : (v) => _savePreference(() => state.setNotif(v)),
                     ),
+                    if (ReportNotifications.instance != null)
+                      ReportNotificationSettings(
+                        notifications: ReportNotifications.instance!,
+                      ),
                     Divider(color: Theme.of(context).dividerColor, height: 1),
                     _SwitchRow(
                       icon: Icons.dark_mode_outlined,
@@ -695,7 +702,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       leading: const Icon(Icons.chat_bubble_outline),
                       title: const Text('Asisten SIMANJA'),
                       subtitle: const Text(
-                        'Interface chat tersedia; AI belum terhubung',
+                        'Tanya jawab dengan AI; pesanmu dikirim ke Google setelah kamu setuju',
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
@@ -703,7 +710,10 @@ class _ProfilePageState extends State<ProfilePage> {
                         if (session == null) return;
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => AiChatPage(session: session),
+                            builder: (_) => AiChatPage(
+                              session: session,
+                              gateway: productionAiChatGateway(),
+                            ),
                           ),
                         );
                       },
@@ -1113,7 +1123,8 @@ class _SwitchRow extends StatelessWidget {
             value: value,
             onChanged: onChanged,
             activeThumbColor: Theme.of(context).colorScheme.primary,
-            activeTrackColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+            activeTrackColor: Theme.of(context).colorScheme.primary
+                .withValues(alpha: 0.4),
           ),
         ],
       ),

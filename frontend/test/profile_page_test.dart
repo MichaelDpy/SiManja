@@ -166,6 +166,7 @@ void main() {
   ) async {
     await pump(tester);
     await tester.pumpAndSettle();
+    expect(find.text('Ringkasan Aktivitas'), findsOneWidget);
     repository.pendingSave = Completer<void>();
     final notif = find.byType(Switch).at(0);
     await tester.ensureVisible(notif);

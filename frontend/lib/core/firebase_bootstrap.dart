@@ -172,14 +172,38 @@ abstract final class FirebaseBootstrap {
       // Finance/Auth can start; export retries preparation and fails safely.
     }
 
-    if (config.usesEmulators && !_emulatorsConnected) {
-      final host = config.resolveEmulatorHost(
-        isAndroidDevice:
-            !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-      );
-      await auth.useAuthEmulator(host, config.authPort);
-      firestore.useFirestoreEmulator(host, config.firestorePort);
-      functions.useFunctionsEmulator(host, config.functionsPort);
+    final targets = config.emulatorTargets(
+      isAndroidDevice:
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+    );
+    if (!_emulatorsConnected) {
+      if (targets.auth case final host?) {
+        await auth.useAuthEmulator(
+          host,
+          config.authPort,
+          automaticHostMapping: false,
+        );
+      }
+      if (targets.firestore case final host?) {
+        firestore.useFirestoreEmulator(
+          host,
+          config.firestorePort,
+          automaticHostMapping: false,
+        );
+      }
+      if (targets.functions case final host?) {
+        functions.useFunctionsEmulator(
+          host,
+          config.functionsPort,
+          automaticHostMapping: false,
+        );
+        if (targets.auth == null && kDebugMode) {
+          debugPrint(
+            'SIMANJA HYBRID: Auth+Firestore cloud, '
+            'Functions $host:${config.functionsPort}',
+          );
+        }
+      }
       _emulatorsConnected = true;
     }
   }

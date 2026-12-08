@@ -122,6 +122,10 @@ storage-debug.log
 !.env.example
 secrets.json
 secrets.yaml
+# Nilai secret untuk Functions Emulator lokal (mis. GEMINI_API_KEY).
+# Pola .env.* tidak menangkap nama ini, padahal isinya kunci asli.
+.secret.local
+**/.secret.local
 
 # ─── Kunci signing rilis Android/iOS (jangan pernah di-commit) ──────────────
 key.properties

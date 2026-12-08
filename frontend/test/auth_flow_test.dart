@@ -412,6 +412,8 @@ void main() {
         ),
       );
       await registerInput(tester);
+      // Tunggu scroll ke field fokus selesai; saat bergulir tap diabaikan.
+      await tester.pumpAndSettle();
       await tapButton(tester, 'auth-submit');
       await tester.pumpAndSettle();
       expect(find.text('Home tes'), findsOneWidget);

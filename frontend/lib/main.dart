@@ -14,6 +14,7 @@ import 'screens/account_security_page.dart';
 import 'screens/bootstrap_page.dart';
 import 'screens/auth_form_page.dart';
 import 'services/auth_service.dart';
+import 'services/report_notifications.dart';
 import 'screens/intro_page.dart';
 import 'screens/login_page.dart';
 import 'screens/session_gate.dart';
@@ -49,6 +50,14 @@ void main() async {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
+
+  final reports = ReportNotifications.instance = ReportNotifications(
+    LocalNotificationGateway(),
+    AppState.instance,
+  );
+  // Izin bisa dicabut dari Pengaturan HP; periksa lagi saat kembali.
+  AppLifecycleListener(onResume: reports.sync);
+  reports.sync();
 
   runApp(const SimanjaApp());
 }

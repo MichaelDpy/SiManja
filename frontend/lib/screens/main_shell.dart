@@ -7,6 +7,7 @@ import 'data_table_page.dart';
 import 'transaction_page.dart';
 import 'analytics_page.dart';
 import 'profile_page.dart';
+import '../services/report_notifications.dart';
 
 /// Shell utama dengan lima tab navigasi.
 ///
@@ -44,6 +45,22 @@ class _MainShellState extends State<MainShell> {
       const _AnalyticsDataPage(),
       const ProfilePage(),
     ];
+    openAnalyticsRequest.addListener(_openAnalytics);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openAnalytics());
+  }
+
+  void _openAnalytics() {
+    if (!mounted || !openAnalyticsRequest.value) return;
+    openAnalyticsRequest.value = false;
+    final shell = ModalRoute.of(context);
+    Navigator.of(context).popUntil((r) => r == shell || r.isFirst);
+    _goToTab(3);
+  }
+
+  @override
+  void dispose() {
+    openAnalyticsRequest.removeListener(_openAnalytics);
+    super.dispose();
   }
 
   void _goToTab(int index) {

@@ -13,11 +13,15 @@ enum AiChatFailure {
   unauthenticated,
   forbidden,
   rateLimited,
+  invalidRequest,
 }
 
 class AiChatException implements Exception {
-  const AiChatException(this.kind);
+  const AiChatException(this.kind, {this.resetAt});
   final AiChatFailure kind;
+
+  /// Kapan kuota harian pulih (hanya untuk [AiChatFailure.rateLimited]).
+  final DateTime? resetAt;
 }
 
 abstract interface class AiChatGateway {
@@ -45,13 +49,16 @@ class UnavailableAiChatGateway implements AiChatGateway {
       throw const AiChatException(AiChatFailure.unavailable);
 }
 
-String aiChatErrorMessage(AiChatFailure failure) => switch (failure) {
+String aiChatErrorMessage(
+  AiChatFailure failure, {
+  DateTime? resetAt,
+}) => switch (failure) {
   AiChatFailure.unavailable =>
     'Asisten AI belum terhubung. Pesan belum dapat dikirim.',
   AiChatFailure.network =>
     'Koneksi bermasalah. Draft tetap tersedia; coba lagi saat terhubung.',
   AiChatFailure.timeout =>
-    'Jawaban belum diterima. Draft tetap tersedia; Anda dapat mencoba lagi.',
+    'Jawaban belum diterima. Draft tetap tersedia; kamu dapat mencoba lagi.',
   AiChatFailure.invalidResponse =>
     'Jawaban belum dapat ditampilkan. Coba kirim ulang pesan.',
   AiChatFailure.outputTooLong =>
@@ -66,5 +73,13 @@ String aiChatErrorMessage(AiChatFailure failure) => switch (failure) {
     'Sesi perlu diperiksa kembali. Silakan masuk ulang.',
   AiChatFailure.forbidden => 'Akses asisten belum diizinkan untuk akun ini.',
   AiChatFailure.rateLimited =>
-    'Batas penggunaan tercapai. Tunggu sebelum mencoba lagi.',
+    resetAt == null
+        ? 'Kuota pesan harian habis. Coba lagi besok.'
+        : 'Kuota pesan harian habis. Bisa dipakai lagi pukul ${_hm(resetAt)} (${_dmy(resetAt)}).',
+  AiChatFailure.invalidRequest =>
+    'Pesan tidak valid atau terlalu panjang. Persingkat lalu kirim ulang.',
 };
+
+String _two(int v) => v.toString().padLeft(2, '0');
+String _hm(DateTime d) => '${_two(d.hour)}.${_two(d.minute)}';
+String _dmy(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';

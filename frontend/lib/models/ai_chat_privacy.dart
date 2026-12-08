@@ -70,3 +70,13 @@ class AiChatReportReceipt {
 }
 
 enum AiChatReportStatus { idle, pending, failed, sent }
+
+/// Satu-satunya sumber teks pengungkapan data; dipakai dialog persetujuan
+/// (lewat gateway) dan halaman Privasi agar tidak bisa menyimpang.
+const aiChatModelLabel = 'model Gemini Flash yang dipakai saat ini';
+const aiChatProcessingText =
+    'Yang dikirim lewat server SIMANJA ke Google: pesan yang kamu tulis, '
+    'maksimal 6 pesan terakhir percakapan ini (termasuk jawaban asisten), dan '
+    'satu instruksi sistem tetap dari SIMANJA. Profil dan transaksimu tidak '
+    'dikirim. Batas pemakaian: 20 pesan per pengguna per hari, reset tengah '
+    'malam WIB. Mencoba lagi setelah gagal bisa memakai jatah harian.';

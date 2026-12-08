@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:simanja/core/theme.dart';
 import 'package:simanja/models/ai_chat_privacy.dart';
 import 'package:simanja/screens/ai_chat_page.dart';
+import 'package:simanja/services/ai_chat_controller.dart';
 import 'package:simanja/services/ai_chat_gateway.dart';
 import 'package:simanja/widgets/session_scope.dart';
 
@@ -20,6 +21,7 @@ void main() {
   final input = find.byKey(const Key('ai-chat-input'));
   final send = find.byKey(const Key('ai-chat-send'));
 
+  setUp(() => AiChatController.retryCooldown = Duration.zero);
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     final loader = FontLoader('Lato')
@@ -257,23 +259,13 @@ void main() {
       await tester.tap(send);
       gateway.answer(0, 'Answer');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Laporkan jawaban'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Layanan laporan belum tersedia'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Laporan diterima layanan'), findsNothing);
+      expect(find.text('Laporkan jawaban'), findsNothing);
       fixture.auth.emit(null);
       await tester.pump();
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Layanan laporan belum tersedia'),
         findsNothing,
-      );
-      expect(
-        find.textContaining('Sesi atau percakapan berubah.'),
-        findsOneWidget,
       );
       expect(gateway.reports, isEmpty);
     },

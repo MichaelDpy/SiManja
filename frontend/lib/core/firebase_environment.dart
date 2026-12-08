@@ -57,6 +57,7 @@ class FirebaseEnvironmentConfig {
     this.firestorePort = 8080,
     this.functionsPort = 5001,
     this.googleServerClientId = '',
+    this.functionsEmulatorHost = '',
   });
 
   final FirebaseEnvironment environment;
@@ -76,6 +77,10 @@ class FirebaseEnvironmentConfig {
   /// OAuth Web client ID project (bukan secret) untuk Google Sign-In native
   /// Android. Kosong → login Google tidak ditawarkan di Android/iOS.
   final String googleServerClientId;
+
+  /// Mode hybrid (demo USB): hanya Functions ke emulator lokal, Auth dan
+  /// Firestore tetap cloud staging. Kosong → tidak aktif.
+  final String functionsEmulatorHost;
 
   bool get usesEmulators => environment.usesEmulators;
 
@@ -116,6 +121,9 @@ class FirebaseEnvironmentConfig {
     googleServerClientId: const String.fromEnvironment(
       'GOOGLE_SERVER_CLIENT_ID',
     ),
+    functionsEmulatorHost: const String.fromEnvironment(
+      'FUNCTIONS_EMULATOR_HOST',
+    ),
     platform: currentPlatform(),
     releaseBuild: kReleaseMode,
   );
@@ -151,6 +159,7 @@ class FirebaseEnvironmentConfig {
     int firestorePort = 8080,
     int functionsPort = 5001,
     String googleServerClientId = '',
+    String functionsEmulatorHost = '',
     required FirebaseAppPlatform platform,
     required bool releaseBuild,
   }) {
@@ -235,6 +244,25 @@ class FirebaseEnvironmentConfig {
       );
     }
 
+    final functionsHost = functionsEmulatorHost.trim();
+    if (functionsHost.isNotEmpty) {
+      if (environment != FirebaseEnvironment.staging || releaseBuild) {
+        issues.add(
+          'FUNCTIONS_EMULATOR_HOST hanya untuk SIMANJA_ENV=staging non-rilis.',
+        );
+      }
+      if (_placeholderPattern.hasMatch(functionsHost) ||
+          !_emulatorHostPattern.hasMatch(functionsHost)) {
+        issues.add(
+          'FUNCTIONS_EMULATOR_HOST harus nama host atau IP tanpa skema/port, '
+          'misalnya 127.0.0.1.',
+        );
+      }
+      if (functionsPort <= 0 || functionsPort > 65535) {
+        issues.add('FIREBASE_FUNCTIONS_PORT harus 1–65535.');
+      }
+    }
+
     if (issues.isNotEmpty) throw FirebaseConfigException(environment, issues);
 
     return FirebaseEnvironmentConfig._(
@@ -250,6 +278,7 @@ class FirebaseEnvironmentConfig {
       firestorePort: firestorePort,
       functionsPort: functionsPort,
       googleServerClientId: googleClient,
+      functionsEmulatorHost: functionsHost,
     );
   }
 
@@ -343,6 +372,17 @@ class FirebaseEnvironmentConfig {
     if (emulatorHost.isNotEmpty) {
       issues.add('FIREBASE_EMULATOR_HOST hanya berlaku untuk SIMANJA_ENV=dev.');
     }
+  }
+
+  /// Tujuan emulator per layanan; null berarti layanan itu memakai cloud.
+  ({String? auth, String? firestore, String? functions}) emulatorTargets({
+    required bool isAndroidDevice,
+  }) {
+    final all = usesEmulators
+        ? resolveEmulatorHost(isAndroidDevice: isAndroidDevice)
+        : null;
+    final hybrid = functionsEmulatorHost.isEmpty ? null : functionsEmulatorHost;
+    return (auth: all, firestore: all, functions: all ?? hybrid);
   }
 
   /// Host emulator efektif: nilai pengguna, atau default per platform.
