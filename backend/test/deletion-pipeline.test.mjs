@@ -231,6 +231,6 @@ test('B2-13: job lewat deadline ditutup failed (beku, owner operations) dan tida
 test('B2-13: entry point hanya callable + scheduler; tidak ada endpoint reset/force-complete', () => {
   const exported = Object.keys(functionsModule).sort();
   assert.deepEqual(exported, [
-    'REGION', 'cancelAccountDeletion', 'getAccountDeletionStatus', 'requestAccountDeletion', 'sweepAccountDeletions',
+    'REGION', 'cancelAccountDeletion', 'getAccountDeletionStatus', 'requestAccountDeletion', 'sendAiChatMessage', 'sweepAccountDeletions',
   ]);
 });

@@ -31,10 +31,11 @@ export function usageDocumentId(uid, operation) {
 export async function consumeUsage(db, uid, operation, { clock = Date.now } = {}) {
   const ref = db.collection(USAGE_COLLECTION).doc(usageDocumentId(uid, operation));
   try {
-    await db.runTransaction(async (tx) => {
+    return await db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       const next = planUsage(snapshot.exists ? snapshot.data() : null, operation, clock());
       tx.set(ref, { ...next, expiresAt: new Date(next.expiresAtMs) });
+      return next;
     }, { maxAttempts: 3 });
   } catch (error) {
     if (error instanceof UsageError) throw error;

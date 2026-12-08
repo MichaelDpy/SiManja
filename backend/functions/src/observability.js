@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 const operations = new Set([
   'getAccountDeletionStatus', 'requestAccountDeletion',
-  'cancelAccountDeletion', 'sweepAccountDeletions',
+  'cancelAccountDeletion', 'sweepAccountDeletions', 'sendAiChatMessage',
 ]);
 const codes = new Set([
   'cancelled', 'unknown', 'invalid-argument', 'deadline-exceeded', 'not-found',
@@ -25,7 +25,8 @@ const reasons = new Set([
   'deadline-exceeded', 'job-request-mismatch', 'already-completed',
   'invalid-payload', 'invalid-operation', 'usage-disabled', 'usage-rate-limit',
   'usage-config-invalid', 'usage-clock-invalid', 'usage-state-invalid',
-  'usage-store-unavailable',
+  'usage-store-unavailable', 'ai-unavailable', 'ai-model-not-found',
+  'ai-upstream-status',
 ]);
 
 const pick = (value, allowed, fallback = 'unknown') => allowed.has(value) ? value : fallback;
@@ -63,13 +64,15 @@ export function createObservability({ emit, enabled = () => process.env.SIMANJA_
         error(error) {
           let code = 'unknown';
           let reason = 'none';
+          let status;
           try {
             code = errorCode(error);
             reason = error?.reason == null ? 'none' : pick(error.reason, reasons);
+            if (Number.isInteger(error?.status) && error.status >= 100 && error.status <= 599) status = error.status;
           } catch { /* Even hostile getters must not replace the business error. */ }
           const expected = reason === 'usage-disabled' ||
             !['unknown', 'internal', 'unavailable', 'data-loss', 'deadline-exceeded'].includes(code);
-          write(expected ? 'warn' : 'error', 'failure', { code, reason });
+          write(expected ? 'warn' : 'error', 'failure', { code, reason, ...(status && { status }) });
         },
         accepted() { write('info', 'requestAccepted'); },
         result(result = {}) {

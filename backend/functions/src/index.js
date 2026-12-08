@@ -6,6 +6,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { defineSecret } from 'firebase-functions/params';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 
@@ -16,6 +17,7 @@ import {
 import { sweepDeletionJobs } from './deletion-pipeline.js';
 import { createObservability, instrumentCallable } from './observability.js';
 import { UsageError, CALLABLE_RUNTIME_LIMITS, deletionWorkerEnabled } from './usage-limits.js';
+import { runAiChat } from './ai-chat.js';
 import { enforceUsage } from './usage-quota.js';
 import { callableAppCheckOptions } from './app-check.js';
 
@@ -34,6 +36,24 @@ function lifecycleRef(uid) {
   return db.collection(LIFECYCLE_COLLECTION).doc(uid);
 }
 
+function wrapErrors(error, correlationId) {
+  if (error instanceof UsageError) {
+    return new HttpsError(error.code, error.reason === 'ai-model-not-found'
+      ? 'Model AI belum dikonfigurasi dengan benar.' : 'Layanan sementara dibatasi.', {
+      reason: error.reason, correlationId,
+      ...(error.retryAfterMs == null ? {} : { retryAfterMs: error.retryAfterMs }),
+      ...error.details,
+    });
+  }
+  if (error instanceof DeletionError) {
+    return new HttpsError(error.code, error.message, { reason: error.reason, correlationId });
+  }
+  if (error instanceof HttpsError) {
+    return new HttpsError(error.code, error.message, { ...error.details, correlationId });
+  }
+  return new HttpsError('internal', 'Permintaan belum dapat diproses.', { correlationId });
+}
+
 /** Petakan error domain ke HttpsError tanpa membocorkan detail internal. */
 function wrap(operation, handler) {
   return instrumentCallable(operation, async (request, diagnostic) => {
@@ -41,23 +61,12 @@ function wrap(operation, handler) {
     return handler(request, diagnostic);
   }, {
     telemetry,
-    mapError(error, correlationId) {
-      if (error instanceof UsageError) {
-        return new HttpsError(error.code, 'Layanan sementara dibatasi.', {
-          reason: error.reason, correlationId,
-          ...(error.retryAfterMs == null ? {} : { retryAfterMs: error.retryAfterMs }),
-        });
-      }
-      if (error instanceof DeletionError) {
-        return new HttpsError(error.code, error.message, { reason: error.reason, correlationId });
-      }
-      if (error instanceof HttpsError) {
-        return new HttpsError(error.code, error.message, { ...error.details, correlationId });
-      }
-      return new HttpsError('internal', 'Permintaan belum dapat diproses.', { correlationId });
-    },
+    mapError: wrapErrors,
   });
 }
+
+// Nilai diisi owner (firebase functions:secrets:set GEMINI_API_KEY). Kosong → 'unavailable'.
+const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 
 /** Akun Auth harus masih ada dan aktif; Admin SDK melewati rules. */
 async function assertActiveAccount(uid) {
@@ -117,6 +126,12 @@ export const cancelAccountDeletion = onCall(callableOptions, wrap('cancelAccount
   });
   return toStatus(result);
 }));
+
+// Chatbot AI lewat backend. Prompt/jawaban tidak pernah dicatat ke log.
+export const sendAiChatMessage = onCall({ ...callableOptions, secrets: [GEMINI_API_KEY] },
+  instrumentCallable('sendAiChatMessage',
+    (request) => runAiChat(db, request, { apiKey: GEMINI_API_KEY.value(), assertActive: assertActiveAccount }),
+    { telemetry, mapError: wrapErrors }));
 
 // B2-13: worker penghapusan. Scheduler (bukan trigger Firestore langsung):
 // permintaan `requested` tetap dapat dibatalkan sampai sweep berikutnya

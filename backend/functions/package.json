@@ -7,7 +7,7 @@
     "node": "22"
   },
   "scripts": {
-    "lint": "node --check src/index.js && node --check src/deletion.js && node --check src/observability.js && node --check src/usage-limits.js && node --check src/usage-quota.js && node --check src/app-check.js"
+    "lint": "node --check src/index.js && node --check src/deletion.js && node --check src/observability.js && node --check src/usage-limits.js && node --check src/usage-quota.js && node --check src/app-check.js && node --check src/ai-chat.js"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

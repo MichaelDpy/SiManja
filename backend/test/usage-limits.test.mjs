@@ -86,3 +86,13 @@ test('C11: storage failure fails closed with bounded transaction attempts and no
   assert.notEqual(usageDocumentId('A', operation), usageDocumentId('A', 'cancelAccountDeletion'));
   assert.match(usageDocumentId('private@example.test', operation), /^[a-f0-9]{64}$/);
 });
+
+test('B3: aiChat menolak requestId/conversationId bukan string', () => {
+  const base = { requestId: 'req_1', conversationId: 'c-1', prompt: 'hi', disclosureVersion: 'v1', history: [] };
+  const { requestId, ...noId } = base;
+  for (const bad of [noId, { ...base, requestId: ['abc'] }, { ...base, requestId: { toString: () => 'abc' } },
+    { ...base, conversationId: ['c1'] }]) {
+    assert.throws(() => validateUsageInput('aiChat', bad), (e) => e.code === 'invalid-argument');
+  }
+  validateUsageInput('aiChat', { ...base });
+});
