@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../core/theme.dart';
 import '../services/auth_service.dart';
+import '../widgets/google_auth_section.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.auth, this.sessionEnd});
@@ -340,35 +341,13 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                   ),
                 ),
-                // Google hanya ditawarkan bila benar-benar terkonfigurasi.
-                if (_googleAvailable) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      key: const Key('login-google'),
-                      onPressed: _isLoading ? null : _loginWithGoogle,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: _googleLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.g_mobiledata, size: 28),
-                      label: Text(
-                        _googleLoading
-                            ? 'Menghubungkan ke Google…'
-                            : 'Masuk dengan Google',
-                      ),
-                    ),
-                  ),
-                ],
+                GoogleAuthSection(
+                  buttonKey: const Key('login-google'),
+                  label: 'Masuk dengan Google',
+                  loading: _googleLoading,
+                  available: _googleAvailable,
+                  onPressed: _isLoading ? null : _loginWithGoogle,
+                ),
               ],
             ),
           ),

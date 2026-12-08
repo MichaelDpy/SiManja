@@ -1,8 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/firebase_bootstrap.dart';
 import '../services/auth_service.dart';
+import '../widgets/google_auth_section.dart';
 
 class AuthFormPage extends StatefulWidget {
   const AuthFormPage({super.key, required this.register, this.auth});
@@ -18,6 +20,7 @@ class _AuthFormPageState extends State<AuthFormPage> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
+  bool _googleLoading = false;
   bool _obscure = true;
   String? _message;
   bool _success = false;
@@ -90,6 +93,35 @@ class _AuthFormPageState extends State<AuthFormPage> {
       if (mounted) setState(() => _message = authErrorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _registerWithGoogle() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _googleLoading = true;
+      _message = null;
+    });
+    try {
+      await (widget.auth ?? AuthService.instance).signInWithGoogle();
+      if (mounted) {
+        Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+      }
+    } on FirebaseAuthException catch (error) {
+      // Batal memilih akun bukan kesalahan: tetap di halaman tanpa pesan.
+      if (mounted && error.code != AuthErrorCodes.cancelled) {
+        setState(() => _message = authErrorMessage(error));
+      }
+    } catch (error) {
+      if (mounted) setState(() => _message = authErrorMessage(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _googleLoading = false;
+        });
+      }
     }
   }
 
@@ -200,13 +232,24 @@ class _AuthFormPageState extends State<AuthFormPage> {
                       key: const Key('auth-submit'),
                       onPressed: _busy ? null : _submit,
                       child: Text(
-                        _busy
+                        _busy && !_googleLoading
                             ? 'Memproses…'
                             : widget.register
                             ? 'Daftar'
                             : 'Kirim Tautan',
                       ),
                     ),
+                    if (widget.register)
+                      GoogleAuthSection(
+                        buttonKey: const Key('register-google'),
+                        label: 'Daftar dengan Google',
+                        loading: _googleLoading,
+                        // Dipakai saat build: tanpa membuat instance Firebase.
+                        available:
+                            widget.auth?.googleSignInAvailable ??
+                            AuthService.defaultGoogleAvailable,
+                        onPressed: _busy ? null : _registerWithGoogle,
+                      ),
                   ],
                 ),
               ),
