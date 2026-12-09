@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -34,7 +35,7 @@ class LocalNotificationGateway implements NotificationGateway {
   Future<void> _init() async {
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('@drawable/ic_stat_simanja'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -93,7 +94,10 @@ class LocalNotificationGateway implements NotificationGateway {
       // Sekali kirim pada satu instan, jadi UTC cukup (tanpa database zona).
       scheduledDate: tz.TZDateTime.from(at, tz.UTC),
       notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails('reports', 'Laporan keuangan'),
+        android: AndroidNotificationDetails('reports', 'Laporan keuangan',
+          color: Color(0xFF52D6A4),
+          colorized: false,
+        ),
         iOS: DarwinNotificationDetails(),
       ),
       // shortcut: inexact (bisa telat beberapa menit), tanpa izin exact alarm.
