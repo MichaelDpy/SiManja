@@ -23,7 +23,28 @@ abstract class NotificationGateway {
 }
 
 /// Diketuk → MainShell membuka tab Analitik.
-final openAnalyticsRequest = ValueNotifier<bool>(false);
+final openAnalyticsRequest = ValueNotifier<ReportAnalyticsRequest?>(null);
+
+class ReportAnalyticsRequest {
+  const ReportAnalyticsRequest({this.month});
+  final DateTime? month;
+
+  factory ReportAnalyticsRequest.fromResponse(NotificationResponse response) {
+    final fire = DateTime.tryParse(response.payload ?? '');
+    // Existing scheduled payloads store local fire time; monthly IDs are 5–8.
+    final monthly =
+        response.id != null && response.id! >= 5 && response.id! <= 8;
+    return ReportAnalyticsRequest(
+      month: monthly && fire != null
+          ? DateTime(fire.year, fire.month - 1)
+          : null,
+    );
+  }
+}
+
+void handleReportNotificationResponse(NotificationResponse response) {
+  openAnalyticsRequest.value = ReportAnalyticsRequest.fromResponse(response);
+}
 
 class LocalNotificationGateway implements NotificationGateway {
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -42,12 +63,17 @@ class LocalNotificationGateway implements NotificationGateway {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: (_) =>
-          openAnalyticsRequest.value = true,
+      onDidReceiveNotificationResponse: handleReportNotificationResponse,
     );
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp ?? false) {
-      openAnalyticsRequest.value = true;
+      handleReportNotificationResponse(
+        launch!.notificationResponse ??
+            const NotificationResponse(
+              notificationResponseType:
+                  NotificationResponseType.selectedNotification,
+            ),
+      );
     }
   }
 
@@ -94,7 +120,9 @@ class LocalNotificationGateway implements NotificationGateway {
       // Sekali kirim pada satu instan, jadi UTC cukup (tanpa database zona).
       scheduledDate: tz.TZDateTime.from(at, tz.UTC),
       notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails('reports', 'Laporan keuangan',
+        android: AndroidNotificationDetails(
+          'reports',
+          'Laporan keuangan',
           color: Color(0xFF52D6A4),
           colorized: false,
         ),
@@ -182,7 +210,7 @@ class ReportNotifications extends ChangeNotifier {
         next.clear();
         message = null;
         unscheduled = false;
-        if (uid == null) openAnalyticsRequest.value = false;
+        if (uid == null) openAnalyticsRequest.value = null;
       }
       _load(store, uid);
       if (uid == null) return;

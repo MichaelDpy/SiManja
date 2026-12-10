@@ -50,11 +50,19 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openAnalytics() {
-    if (!mounted || !openAnalyticsRequest.value) return;
-    openAnalyticsRequest.value = false;
+    final request = openAnalyticsRequest.value;
+    if (!mounted || request == null) return;
+    openAnalyticsRequest.value = null;
     final shell = ModalRoute.of(context);
     Navigator.of(context).popUntil((r) => r == shell || r.isFirst);
     _goToTab(3);
+    if (request.month != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AnalyticsPage(reportMonth: request.month),
+        ),
+      );
+    }
   }
 
   @override
@@ -314,14 +322,16 @@ class _AnalyticsDataPage extends StatelessWidget {
       child: Column(
         children: [
           Material(
-            color: Theme.of(context).appBarTheme.backgroundColor ??
+            color:
+                Theme.of(context).appBarTheme.backgroundColor ??
                 Theme.of(context).colorScheme.surface,
             child: SafeArea(
               bottom: false,
               child: TabBar(
                 labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor:
-                    Theme.of(context).colorScheme.onSurfaceVariant,
+                unselectedLabelColor: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant,
                 labelStyle: GoogleFonts.lato(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -334,12 +344,7 @@ class _AnalyticsDataPage extends StatelessWidget {
             ),
           ),
           const Expanded(
-            child: TabBarView(
-              children: [
-                AnalyticsPage(),
-                DataTablePage(),
-              ],
-            ),
+            child: TabBarView(children: [AnalyticsPage(), DataTablePage()]),
           ),
         ],
       ),

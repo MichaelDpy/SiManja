@@ -1,16 +1,76 @@
 # SIMANJA — Sistem Informasi Manajemen Keuangan
 
-Aplikasi manajemen keuangan pribadi berbasis Flutter dengan Firebase Auth dan Cloud Firestore. Milestone ini mencakup autentikasi, profil/preferensi, dan CRUD transaksi per pengguna. Target awal “backend sekitar 50%” adalah batas fitur, bukan persentase kode atau klaim siap produksi.
+Aplikasi keuangan pribadi berbasis **Flutter/Dart**, dengan **Firebase Authentication**, **Cloud Firestore**, dan **Cloud Functions (Node.js 22)**. Fokus presentasi: pencatatan pemasukan/pengeluaran per akun, ringkasan keuangan, dan batas fitur yang dapat didemokan secara jujur.
 
-Default pengembangan memakai **Firebase Emulator dengan project `demo-simanja`**. Project cloud asli belum dikonfigurasi, diuji, atau di-deploy.
+## Mulai di sini
 
-| Folder | Isi |
+- **Penguji Android:** lihat [instalasi APK](#instalasi-apk-android).
+- **Presenter:** gunakan [fitur dan batas demo](#fitur-dan-batas-demo); jangan menyamakan fitur dalam kode dengan layanan cloud yang sudah tersedia.
+- **Pengembang:** lihat [menjalankan pengembangan](#menjalankan-pengembangan), [konfigurasi Firebase](#menghubungkan-project-firebase-asli), dan [syarat release](#syarat-mode-release).
+- **Bukti pengujian:** [catatan verifikasi](#verifikasi-dan-handoff) merupakan hasil historis bertanggal, bukan bukti bahwa revisi atau APK terbaru sudah lolos.
+
+## Fitur dan batas demo
+
+| Area | Implementasi dan batas |
 | --- | --- |
-| `frontend/` | Aplikasi Flutter, aset, konfigurasi platform, dan pengujian |
-| `backend/` | Konfigurasi Firebase Emulator, indeks Firestore, dan security rules |
-| `docs/` | Panduan presentasi: skenario demo, alur Firebase, status fitur, kontribusi, dan backlog (`docs/presentasi.md`) |
+| Akun | Daftar/masuk email-password, reset password, profil/preferensi; Google opsional sesuai konfigurasi target. |
+| Transaksi | Tambah, baca, ubah, hapus pemasukan/pengeluaran per UID; data akun dipisahkan oleh rules Firestore. |
+| Dasbor, Data, Analitik | Ringkasan, tabel, grafik, dan ekspor CSV dari transaksi pengguna; perhitungan dilakukan di perangkat. |
+| Notifikasi laporan | Notifikasi lokal dengan izin perangkat, bukan push FCM; pengiriman bergantung pengaturan OS. |
+| Aset/rekening | **Data contoh**, bukan saldo bank atau sinkronisasi rekening. Foto profil masih lokal, bukan Firebase Storage. |
+| Chat AI | UI dan callable `sendAiChatMessage` tersedia; mengirim prompt/riwayat percakapan, bukan otomatis seluruh profil/transaksi. Ketersediaan jawaban bergantung backend/model dan koneksi. |
+| Hapus akun | UI, callable, serta worker tersedia dalam kode dan dicatat diuji di emulator; permintaan diterima **bukan** berarti penghapusan selesai. Lihat [kontrak dan batasnya](#permintaan-hapus-akun-cloud-functions-b10). |
 
-Alur data: `Auth → UID → repository → AppState/ChangeNotifier → UI`. Bootstrap ada di `frontend/lib/core/firebase_bootstrap.dart`, repository di `frontend/lib/repositories/`, dan pengujian emulator di `backend/test/`.
+Alur demo inti: daftar/masuk → tambah pemasukan dan pengeluaran → edit/hapus transaksi → lihat Dasbor/Data/Analitik → ekspor CSV → logout dan masuk akun lain untuk menunjukkan isolasi data. Akun baru kosong; jangan menyajikan data contoh sebagai transaksi pengguna.
+
+**Lingkungan:** pengembangan default memakai Firebase Emulator (`demo-simanja`). Catatan staging di bawah sudah mencakup login Google nyata pada build debug, tetapi tidak membuktikan seluruh fitur cloud siap. Status deployment dan ketersediaan APK harus diperiksa pada kandidat rilis terkait; README ini tidak menyatakan APK telah diunggah atau seluruh pengujian telah lolos.
+
+### Batas AI hybrid untuk demo
+
+Demo **hybrid hanya dipresentasikan sebagai jalur debug**, bukan fitur mandiri APK release: Auth/Firestore memakai staging cloud, sedangkan Functions memakai emulator lokal melalui `FUNCTIONS_EMULATOR_HOST` dan `FIREBASE_FUNCTIONS_PORT`. Komputer yang menjalankan Functions serta koneksi perangkat tetap diperlukan. Validator menerima override tersebut hanya pada staging non-rilis dan menolaknya pada release/production; jangan membawanya ke konfigurasi rilis.
+
+Untuk AI pada release, callable/model cloud harus disiapkan dan diuji pada target yang disetujui. Adanya UI chat atau keberhasilan demo hybrid tidak membuktikan AI release tersedia. Lihat [routing Firebase](frontend/lib/core/firebase_environment.dart), [gateway AI](frontend/lib/services/cloud_ai_chat_gateway.dart), dan [callable backend](backend/functions/src/index.js).
+
+## Instalasi APK Android
+
+1. Buka [GitHub Releases SIMANJA](https://github.com/MichaelDpy/SiManja/releases).
+2. Pilih rilis yang ingin diuji, baca catatan versi, lingkungan backend, dan keterbatasannya; unduh berkas **`.apk`** dari bagian **Assets**, bukan arsip source code.
+3. Jika belum ada rilis atau aset APK, instalasi dari Releases belum tersedia; jangan menganggapnya sudah diunggah.
+4. Di Android, buka APK dan izinkan instalasi dari aplikasi pengunduh bila diminta. Setelah instalasi, nonaktifkan kembali izin tersebut bila tidak diperlukan.
+5. Jalankan aplikasi dengan koneksi yang sesuai catatan rilis. APK debug/emulator/hybrid dapat memerlukan komputer demo; APK release harus memenuhi syarat di bawah.
+
+Jika pembaruan ditolak karena sertifikat berbeda, gunakan paket dengan penandatangan yang sesuai. Jangan langsung menghapus aplikasi: data lokal dapat hilang.
+
+## Syarat mode release
+
+- Pilih `SIMANJA_ENV=staging` atau `production` secara eksplisit, dengan konfigurasi Firebase valid untuk platformnya. Mode dev/emulator ditolak; tidak ada fallback ke data dummy.
+- Jangan sertakan override emulator maupun App Check debug. Siapkan App Check dan layanan target; Google login memerlukan konfigurasi serta fingerprint penandatangan yang sesuai.
+- Siapkan signing rilis Android; tanpa `frontend/android/key.properties` build berhenti, bukan memakai signing debug. Lihat [signing rilis Android](#signing-rilis-android).
+- Fitur yang membutuhkan Functions (AI/hapus akun) memerlukan backend cloud yang tersedia dan telah diverifikasi. Build APK berhasil tidak sama dengan fitur backend siap.
+- Uji kandidat APK pada perangkat nyata, auth, CRUD, rules/isolasi akun, App Check, serta fitur yang akan didemokan sebelum menyatakan lolos. Build/publish/deploy membutuhkan persetujuan pemilik dan tidak dilakukan oleh langkah dokumentasi ini.
+
+Contoh build dari `frontend/`, setelah konfigurasi dan signing disiapkan:
+
+```powershell
+flutter pub get
+flutter build apk --release --dart-define-from-file=config/firebase.staging.json
+```
+
+Output standar Flutter: `frontend/build/app/outputs/flutter-apk/app-release.apk`. Ini lokasi hasil build, **bukan bukti build berhasil atau aset sudah tersedia di Releases**.
+
+## Struktur dan stack
+
+| Lokasi | Isi |
+| --- | --- |
+| [frontend/](frontend/) | Flutter/Dart, layar aplikasi, model, state, aset, dan pengujian |
+| [frontend/lib/repositories/](frontend/lib/repositories/) | Akses profil/transaksi berbasis Firebase |
+| [backend/](backend/) | Firebase Emulator, security rules, indeks Firestore, dan tes integrasi |
+| [backend/functions/](backend/functions/) | Cloud Functions v2, AI, dan pipeline hapus akun |
+| [backend/hosting/account-deletion/](backend/hosting/account-deletion/) | Jalur web permintaan hapus akun |
+
+State memakai `AppState/ChangeNotifier`; grafik memakai `fl_chart`, ekspor berbagi memakai `share_plus`, dan notifikasi memakai `flutter_local_notifications`. Versi dependensi: [pubspec Flutter](frontend/pubspec.yaml) dan [package backend](backend/package.json).
+
+Alur data: `Auth → UID → repository → AppState/ChangeNotifier → UI`. Bootstrap ada di [firebase_bootstrap.dart](frontend/lib/core/firebase_bootstrap.dart); detail operasional dan catatan historis dipertahankan di bawah.
 
 ## Menjalankan pengembangan
 
@@ -90,7 +150,7 @@ Dengan setelan default Firebase "satu akun per email" (terbukti di Auth Emulator
 - Aplikasi tidak pernah menggabungkan dua UID. Google milik akun lain ditolak.
 - Melepas metode masuk terakhir dicegah di aplikasi, karena server Firebase sendiri mengizinkannya.
 
-App ID berbeda untuk setiap platform, jadi siapkan file per target bila perlu. Konfigurasi client ini bukan secret server, tetapi setiap anggota mengisi target miliknya sendiri. Nilai staging/production asli belum tersedia, sehingga inisialisasi ke project cloud **belum diverifikasi**.
+App ID berbeda untuk setiap platform, jadi siapkan file per target bila perlu. Konfigurasi client ini bukan secret server, tetapi setiap anggota mengisi target miliknya sendiri. Pengujian cloud masih parsial: lihat catatan staging bertanggal di bawah; keberhasilan login debug bukan validasi production atau seluruh layanan.
 
 ### App Check per lingkungan (C11, B2-19)
 
@@ -160,16 +220,16 @@ keyPassword=...
 | Package / applicationId | `com.simanja.app` | `android/app/build.gradle.kts` (B02) |
 | Nama di launcher | `SIMANJA` | `AndroidManifest.xml` |
 | Versi | `1.0.0+1` (versionName+versionCode) | `pubspec.yaml`; naikkan `+N` untuk setiap unggahan Play |
-| minSdk / targetSdk / compileSdk | 24 / 36 / 36 | Default Flutter 3.47.2; rilis gagal bila targetSdk < 36 (syarat Google Play sejak 31 Agustus 2026) |
+| minSdk / targetSdk / compileSdk | 24 / 36 / 36 | Snapshot Flutter 3.47.2; guard lokal build menolak targetSdk < 36 |
 | Toolchain native | AGP 9.1.0, NDK 28.2 (16 KB default), Gradle 9.3.1 | `settings.gradle.kts`, Flutter SDK |
 | Config Firebase | `--dart-define-from-file=config/firebase.production.json` (dibuat lokal dari contoh, diabaikan Git) | Satu-satunya sumber; plugin `google-services` dihapus karena menggagalkan build tanpa `google-services.json` dan menjadi sumber kedua |
 | Signing | `android/key.properties` + keystore di luar Git | Tanpa itu rilis berhenti; tidak ada fallback debug |
 
 Fingerprint yang harus didaftarkan terpisah ke Firebase (login Google, Play Integrity): (1) kunci debug tiap laptop, (2) **upload key** milik pemilik rilis, (3) **Play App Signing** dari Play Console setelah aplikasi dibuat. Ketiganya berbeda dan tidak boleh tertukar.
 
-Izin di manifest gabungan (semua izin normal, tanpa dialog runtime): `INTERNET` dan `ACCESS_NETWORK_STATE` (Firebase Auth/Firestore), `WAKE_LOCK` (reCAPTCHA/App Check), `USE_BIOMETRIC` dan `USE_FINGERPRINT` (dependensi transitif `androidx.biometric`; aplikasi tidak memakai biometrik), `c2dm.RECEIVE` dan `READ_GSERVICES` (`firebase-iid`/cloud-messaging yang dibawa SDK Cloud Functions; aplikasi tidak mengirim push). Izin SDK tidak dicabut tanpa uji perangkat; keputusan menghapusnya (`tools:node="remove"`) dan isi formulir Data safety menunggu pemilik produk.
+Inventaris historis izin manifest pada B2-21 (bukan daftar lengkap versi kini; notifikasi lokal dapat meminta izin runtime): `INTERNET` dan `ACCESS_NETWORK_STATE` (Firebase Auth/Firestore), `WAKE_LOCK` (reCAPTCHA/App Check), `USE_BIOMETRIC` dan `USE_FINGERPRINT` (dependensi transitif `androidx.biometric`; aplikasi tidak memakai biometrik), `c2dm.RECEIVE` dan `READ_GSERVICES` (`firebase-iid`/cloud-messaging yang dibawa SDK Cloud Functions; aplikasi tidak mengirim push). Izin SDK tidak dicabut tanpa uji perangkat; keputusan menghapusnya (`tools:node="remove"`) dan isi formulir Data safety menunggu pemilik produk.
 
-Verifikasi 16 KB pada APK debug: `zipalign -c -P 16 4` lulus, segmen LOAD library arm64/x86_64 ber-align 2^14–2^16. AAB rilis dicek ulang di B2-22 (`bundletool dump config` → `PAGE_ALIGNMENT_16K`).
+Verifikasi 16 KB pada APK debug: `zipalign -c -P 16 4` lulus, segmen LOAD library arm64/x86_64 ber-align 2^14–2^16. AAB rilis perlu dicek ulang pada kandidat rilis (`bundletool dump config` → `PAGE_ALIGNMENT_16K`).
 
 Konfigurasi client tidak memerlukan service-account/private key. Password dikelola Firebase Auth dan tidak disimpan pada dokumen Firestore. Jangan memasukkan token CLI atau private credential ke repository.
 
@@ -230,11 +290,11 @@ Sumber kode: `backend/functions/src/deletion.js` (produsen), `frontend/lib/servi
 
 Nominal maksimal `9007199254740991` rupiah agar konversi ke model `double` tetap tepat. ID transaksi berasal dari document ID acak Firestore; create memeriksa benturan dan edit mempertahankan ID serta `createdAt`. Tanggal disimpan sebagai instant tengah malam kalender lokal; tampilan tanggal dapat berbeda bila zona waktu perangkat berubah.
 
-Profil dibuat idempoten ketika dokumen belum ada. Penyimpanan berikutnya hanya mengirim field yang berubah. Email identitas berasal dari Auth dan read-only pada Profil. Rules membatasi akses sesuai UID, memvalidasi schema/tipe/batas, dan menolak path lain. Penghapusan profil/akun belum disediakan.
+Profil dibuat idempoten ketika dokumen belum ada. Penyimpanan berikutnya hanya mengirim field yang berubah. Email identitas berasal dari Auth dan read-only pada Profil. Rules membatasi akses sesuai UID, memvalidasi schema/tipe/batas, dan menolak path lain. Penghapusan akun memakai alur terpisah dengan status server dan worker (lihat bagian Permintaan hapus akun); bukan delete profil langsung dari client.
 
 Satu stream transaksi aktif mengisi Dasbor, Transaksi, Data, dan Analitik. Logout/pergantian UID membatalkan stream, membersihkan data, dan mengabaikan callback sesi lama. Tidak ada fallback transaksi dummy saat error. UI membedakan loading, kosong, cache, write tertunda, dan error/retry; sukses mutasi menunggu konfirmasi repository. Bootstrap profil dan create transaksi melalui transaction membutuhkan koneksi server. Cache mengikuti SDK/platform; belum ada antrean offline khusus. Profil dimuat saat membuka sesi/retry, belum realtime antarperangkat.
 
-Foto masih lokal pada sesi/perangkat dan dikosongkan saat logout/pergantian akun; belum Firebase Storage. Aset/rekening tetap berlabel data contoh dan tidak berubah akibat CRUD transaksi. Analitik serta CSV dihitung di perangkat; ringkasan notifikasi bukan push notification. Backlog berikutnya: aset/rekening cloud dan mutasi saldo, anggaran/target tabungan, Storage, FCM, Cloud Functions, serta penghapusan akun menyeluruh.
+Foto masih lokal pada sesi/perangkat dan dikosongkan saat logout/pergantian akun; belum Firebase Storage. Aset/rekening tetap berlabel data contoh dan tidak berubah akibat CRUD transaksi. Analitik serta CSV dihitung di perangkat; ringkasan notifikasi bukan push notification. Backlog berikutnya: aset/rekening cloud dan mutasi saldo, anggaran/target tabungan, Storage, serta FCM. Cloud Functions dan alur hapus akun sudah ada dalam kode; deployment dan verifikasi cloud menyeluruh tetap pekerjaan terpisah.
 
 ## Verifikasi dan handoff
 
@@ -247,7 +307,7 @@ npm.cmd test
 
 Tes memakai project demo dan endpoint lokal. Pengujian rules menggunakan client pemilik, akun lain, serta tanpa sesi; integrasi Auth memeriksa login ulang, reset password hingga kredensial baru, persistensi, dan listener antarclient.
 
-Hasil yang benar-benar dijalankan pada 19 November 2026:
+Catatan historis 19 November 2026 (tidak dijalankan ulang dalam pembaruan README):
 
 | Pemeriksaan | Hasil |
 | --- | --- |
@@ -266,7 +326,7 @@ Pada verifikasi C8, build awal gagal pada cache incremental Kotlin Windows dan b
 flutter build apk --debug --no-pub
 ```
 
-APK ada di `frontend/build/app/outputs/apk/debug/app-debug.apk` dan tidak ikut Git. Pada pemeriksaan 20 November 2026, startup dari proses baru juga berhasil menampilkan halaman awal di Android Emulator Pixel 7a. Perangkat fisik/iOS belum diverifikasi.
+APK ada di `frontend/build/app/outputs/apk/debug/app-debug.apk` dan tidak ikut Git. Pada pemeriksaan 20 November 2026, startup dari proses baru juga berhasil menampilkan halaman awal di Android Emulator Pixel 7a. Pada pemeriksaan tersebut perangkat fisik/iOS belum diverifikasi; catatan staging berikutnya mencakup login Google di Android fisik, bukan seluruh alur.
 
 ### Pemeriksaan integrasi akhir (A8, 26 November 2026)
 
@@ -281,4 +341,4 @@ APK ada di `frontend/build/app/outputs/apk/debug/app-debug.apk` dan tidak ikut G
 
 A8 memperbaiki overflow pada layar sempit/teks besar (Dasbor, Aset, Transaksi, Profil), state tab yang hilang saat rotasi, filter periode Dasbor yang tertinggal setelah CRUD, dan avatar Dasbor tanpa fallback saat file foto lokal hilang.
 
-Skenario demo, status fitur cloud/lokal/contoh, pembagian kontribusi, cara menjawab batas fitur, dan backlog tahap 2 ada di [`docs/presentasi.md`](docs/presentasi.md).
+Untuk presentasi, gunakan [fitur dan batas demo](#fitur-dan-batas-demo) di awal README. Catatan pengujian di atas dipertahankan sebagai riwayat; ulangi verifikasi pada kandidat rilis sebelum membuat klaim terbaru.

@@ -55,13 +55,23 @@ double niceAxisInterval(double raw) {
     p *= 10;
   }
   final n = raw / p;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  return (n <= 1
+          ? 1
+          : n <= 2
+          ? 2
+          : n <= 5
+          ? 5
+          : 10) *
+      p;
 }
 
 // ── AnalyticsPage ─────────────────────────────────────────────────────────
 
 class AnalyticsPage extends StatefulWidget {
-  const AnalyticsPage({super.key});
+  const AnalyticsPage({super.key, this.reportMonth});
+
+  /// Notification detail only; normal Analytics keeps its six-month view.
+  final DateTime? reportMonth;
 
   @override
   State<AnalyticsPage> createState() => _AnalyticsPageState();
@@ -70,12 +80,12 @@ class AnalyticsPage extends StatefulWidget {
 class _AnalyticsPageState extends State<AnalyticsPage> {
   // Bulan akhir rentang — default: bulan kalender sekarang
   late DateTime _referenceMonth;
-  static const int _monthCount = 6;
+  int get _monthCount => widget.reportMonth == null ? 6 : 1;
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = widget.reportMonth ?? DateTime.now();
     _referenceMonth = DateTime(now.year, now.month);
     AppState.instance.addListener(_onStateChanged);
   }
@@ -94,14 +104,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
 
   List<TransactionModel> get _allTx => AppState.instance.transactions;
 
-  /// Seri 6 bulan berakhir di [_referenceMonth].
+  /// Seri periode berakhir di [_referenceMonth].
   List<MonthlySummary> get _series => FinanceSummary.monthlySeries(
     _allTx,
     monthCount: _monthCount,
     referenceMonth: _referenceMonth,
   );
 
-  /// Semua transaksi dalam rentang 6 bulan.
+  /// Semua transaksi dalam rentang yang ditampilkan.
   List<TransactionModel> get _rangeTx {
     final first = _series.first;
     final last = _series.last;
@@ -157,6 +167,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   String get _rangeLabel {
     final first = _series.first;
     final last = _series.last;
+    if (_monthCount == 1) return '${first.shortLabel} ${first.year}';
     if (first.year == last.year) {
       return '${first.shortLabel}–${last.shortLabel} ${last.year}';
     }

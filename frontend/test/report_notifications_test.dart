@@ -20,7 +20,7 @@ class FakeGateway implements NotificationGateway {
   Future<void> init() async {
     // Seperti plugin: detail peluncuran hanya dibaca sekali.
     if (!_initialized && launchedFromNotification) {
-      openAnalyticsRequest.value = true;
+      openAnalyticsRequest.value = const ReportAnalyticsRequest();
     }
     _initialized = true;
   }
@@ -265,15 +265,15 @@ void main() {
         'permintaan Analitik maupun jadwal', () async {
       await enable(ReportKind.weekly, true);
       final before = Map.of(gateway.scheduled);
-      openAnalyticsRequest.value = false;
-      addTearDown(() => openAnalyticsRequest.value = false);
+      openAnalyticsRequest.value = null;
+      addTearDown(() => openAnalyticsRequest.value = null);
       gateway.launchedFromNotification = true;
       gateway._initialized = false;
 
       final fresh = AppState.forTesting();
       final cold = ReportNotifications(gateway, fresh, now: () => now);
       await cold.sync();
-      expect(openAnalyticsRequest.value, isTrue);
+      expect(openAnalyticsRequest.value, isNotNull);
       expect(gateway.scheduled, before);
 
       // Pemeriksaan Auth gagal juga bukan logout.
@@ -284,7 +284,7 @@ void main() {
       await fresh.clearSession();
       await cold.sync();
       expect(gateway.scheduled, isEmpty);
-      expect(openAnalyticsRequest.value, isFalse);
+      expect(openAnalyticsRequest.value, isNull);
     });
 
     test(
