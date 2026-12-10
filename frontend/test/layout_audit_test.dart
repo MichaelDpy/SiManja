@@ -26,7 +26,7 @@ void main() {
   };
   const tabIcons = [
     Icons.dashboard_outlined,
-    Icons.donut_large_outlined,
+    Icons.smart_toy_outlined,
     Icons.swap_horiz_outlined,
     Icons.bar_chart_outlined,
     Icons.person_outline,

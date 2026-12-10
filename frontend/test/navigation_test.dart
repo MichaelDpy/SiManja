@@ -165,7 +165,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: MainShell()));
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.donut_large_outlined));
+      await tester.tap(find.byIcon(Icons.smart_toy_outlined));
       await tester.pump();
 
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
@@ -215,7 +215,7 @@ void main() {
       expect(nav.items.length, 5);
       expect(nav.items.map((i) => i.label).toList(), [
         'Dasbor',
-        'Aset',
+        'Asisten AI',
         'Transaksi',
         'Analitik',
         'Profil',
@@ -241,7 +241,7 @@ void main() {
       );
     });
 
-    testWidgets('tap tab Aset berpindah ke index 1', (tester) async {
+    testWidgets('tap tab Asisten AI berpindah ke index 1', (tester) async {
       tester.view.physicalSize = const Size(412, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -249,7 +249,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: MainShell()));
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.donut_large_outlined));
+      await tester.tap(find.byIcon(Icons.smart_toy_outlined));
       await tester.pump();
 
       expect(

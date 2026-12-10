@@ -91,33 +91,38 @@ void main() {
     expect(find.byKey(const Key('profile-security')), findsOneWidget);
   });
 
+  Future<void> openAssistantTab(WidgetTester tester) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.byIcon(Icons.smart_toy_outlined));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
-    'Profil membuka interface chat nonaktif dan Back mempertahankan draft profil',
+    'Asisten pindah dari Profil ke tab Asisten AI; draft profil tetap ada',
     (tester) async {
       await openProfile(tester);
+      expect(find.byKey(const Key('profile-chat')), findsNothing);
       final nameField = find.byKey(const Key('profile-name'));
-      // Opening chat is navigation only; the profile State stays mounted below it.
       await tester.enterText(nameField, 'Draft profil tetap ada');
-      await tapEntry(tester, 'profile-chat');
+      await openAssistantTab(tester);
       expect(find.byType(AiChatPage), findsOneWidget);
       expect(find.text('Asisten AI belum terhubung'), findsOneWidget);
       await tester.tap(find.text('Bagaimana cara mencatat pengeluaran?'));
       await tester.pumpAndSettle();
       final send = find.byKey(const Key('ai-chat-send'));
       expect(tester.widget<IconButton>(send).onPressed, isNull);
-      await tester.binding.handlePopRoute();
+      await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
       expect(find.byType(AiChatPage), findsNothing);
-      expect(find.byKey(const Key('profile-chat')), findsOneWidget);
       expect(find.text('Draft profil tetap ada'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'pergantian akun menutup interface chat dan dialog privasi akun lama',
+    'pergantian akun mengosongkan chat dan menutup dialog privasi akun lama',
     (tester) async {
       final auth = await openProfile(tester);
-      await tapEntry(tester, 'profile-chat');
+      await openAssistantTab(tester);
       await tester.enterText(
         find.byKey(const Key('ai-chat-input')),
         'Draft privat A',
@@ -126,8 +131,7 @@ void main() {
       await tester.pumpAndSettle();
       auth.emit(const SessionUser('B', 'b@example.test', emailVerified: true));
       await tester.pumpAndSettle();
-      expect(find.byType(AiChatPage), findsNothing);
-      expect(find.text('Draft privat A'), findsNothing);
+      expect(find.text('Draft privat A', skipOffstage: false), findsNothing);
       expect(find.text('Privasi asisten'), findsNothing);
     },
   );
@@ -136,7 +140,7 @@ void main() {
     'logout dari sesi menutup chat; Back tidak menghidupkan halaman lama',
     (tester) async {
       final auth = await openProfile(tester);
-      await tapEntry(tester, 'profile-chat');
+      await openAssistantTab(tester);
       auth.emit(null);
       await tester.pumpAndSettle();
       expect(find.byType(AiChatPage), findsNothing);

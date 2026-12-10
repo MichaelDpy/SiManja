@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'dashboard_page.dart';
-import 'asset_page.dart';
+import 'ai_chat_page.dart';
 import 'data_table_page.dart';
 import 'transaction_page.dart';
 import 'analytics_page.dart';
 import 'profile_page.dart';
+import '../services/cloud_ai_chat_gateway.dart';
 import '../services/report_notifications.dart';
 
 /// Shell utama dengan lima tab navigasi.
@@ -40,7 +41,9 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _pages = [
       DashboardPage(onNavigateToTab: _goToTab),
-      const AssetPage(),
+      // Tab Asisten AI. Sesi diambil dari SessionScope; SessionGate membangun
+      // ulang shell per UID sehingga riwayat chat tidak terbawa antar akun.
+      AiChatPage(gateway: productionAiChatGateway()),
       const TransactionPage(),
       const _AnalyticsDataPage(),
       const ProfilePage(),
@@ -85,10 +88,10 @@ class _MainShellState extends State<MainShell> {
       tooltip: 'Dasbor',
     ),
     _NavItem(
-      icon: Icons.donut_large_outlined,
-      activeIcon: Icons.donut_large,
-      label: 'Aset',
-      tooltip: 'Aset & Rekening',
+      icon: Icons.smart_toy_outlined,
+      activeIcon: Icons.smart_toy,
+      label: 'Asisten AI',
+      tooltip: 'Asisten SIMANJA (AI)',
     ),
     _NavItem(
       icon: Icons.swap_horiz_outlined,

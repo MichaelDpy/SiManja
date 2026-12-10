@@ -12,12 +12,10 @@ import '../models/user_profile.dart';
 import '../models/record_version.dart';
 import '../models/sync_failure.dart';
 import '../services/auth_service.dart';
-import '../services/cloud_ai_chat_gateway.dart';
 import '../services/report_notifications.dart';
 import '../widgets/report_notification_settings.dart';
 import '../widgets/local_avatar.dart';
 import '../widgets/session_scope.dart';
-import 'ai_chat_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -697,28 +695,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
-                    ListTile(
-                      key: const Key('profile-chat'),
-                      leading: const Icon(Icons.chat_bubble_outline),
-                      title: const Text('Asisten SIMANJA'),
-                      subtitle: const Text(
-                        'Tanya jawab dengan AI; pesanmu dikirim ke Google setelah kamu setuju',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () {
-                        final session = _usableSession();
-                        if (session == null) return;
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => AiChatPage(
-                              session: session,
-                              gateway: productionAiChatGateway(),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1),
                     ListTile(
                       key: const Key('profile-security'),
                       leading: const Icon(Icons.shield_outlined),

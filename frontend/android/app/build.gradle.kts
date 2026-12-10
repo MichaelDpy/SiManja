@@ -75,6 +75,11 @@ android {
             signingConfig =
                 if (hasReleaseKeystore) signingConfigs.getByName("release") else null
         }
+        // Demo hybrid: profile ditandatangani kunci rilis (bila ada) agar bisa
+        // dipasang menimpa APK rilis tanpa uninstall/kehilangan sesi login.
+        maybeCreate("profile").apply {
+            if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("release")
+        }
     }
 }
 

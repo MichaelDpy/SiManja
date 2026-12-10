@@ -17,11 +17,11 @@ Aplikasi keuangan pribadi berbasis **Flutter/Dart**, dengan **Firebase Authentic
 | Transaksi | Tambah, baca, ubah, hapus pemasukan/pengeluaran per UID; data akun dipisahkan oleh rules Firestore. |
 | Dasbor, Data, Analitik | Ringkasan, tabel, grafik, dan ekspor CSV dari transaksi pengguna; perhitungan dilakukan di perangkat. |
 | Notifikasi laporan | Notifikasi lokal dengan izin perangkat, bukan push FCM; pengiriman bergantung pengaturan OS. |
-| Aset/rekening | **Data contoh**, bukan saldo bank atau sinkronisasi rekening. Foto profil masih lokal, bukan Firebase Storage. |
-| Chat AI | UI dan callable `sendAiChatMessage` tersedia; mengirim prompt/riwayat percakapan, bukan otomatis seluruh profil/transaksi. Ketersediaan jawaban bergantung backend/model dan koneksi. |
+| Asisten AI | Tab kedua navigasi bawah (ikon robot, menggantikan tab Aset; tidak lagi dibuka dari Profil). Memakai callable `sendAiChatMessage` (Gemini); mengirim prompt/riwayat percakapan, bukan otomatis seluruh profil/transaksi. Persetujuan privasi diminta sekali per sesi, jatah 20 pesan/hari per akun. Riwayat hanya di memori dan dikosongkan saat logout/pergantian akun. Jawaban bergantung backend Functions: saat ini hanya lewat [mode hybrid](#batas-ai-hybrid-untuk-demo) karena Functions belum di-deploy ke cloud. |
+| Aset/rekening | Belum tersedia; halaman Aset (data contoh) tidak lagi ditampilkan di navigasi. Foto profil masih lokal, bukan Firebase Storage. |
 | Hapus akun | UI, callable, serta worker tersedia dalam kode dan dicatat diuji di emulator; permintaan diterima **bukan** berarti penghapusan selesai. Lihat [kontrak dan batasnya](#permintaan-hapus-akun-cloud-functions-b10). |
 
-Alur demo inti: daftar/masuk → tambah pemasukan dan pengeluaran → edit/hapus transaksi → lihat Dasbor/Data/Analitik → ekspor CSV → logout dan masuk akun lain untuk menunjukkan isolasi data. Akun baru kosong; jangan menyajikan data contoh sebagai transaksi pengguna.
+Alur demo inti: daftar/masuk → tambah pemasukan dan pengeluaran → edit/hapus transaksi → lihat Dasbor/Data/Analitik → ekspor CSV → (mode hybrid) tanya Asisten AI → logout dan masuk akun lain untuk menunjukkan isolasi data. Akun baru kosong; jangan menyajikan data contoh sebagai transaksi pengguna.
 
 **Lingkungan:** pengembangan default memakai Firebase Emulator (`demo-simanja`). Catatan staging di bawah sudah mencakup login Google nyata pada build debug, tetapi tidak membuktikan seluruh fitur cloud siap. Status deployment dan ketersediaan APK harus diperiksa pada kandidat rilis terkait; README ini tidak menyatakan APK telah diunggah atau seluruh pengujian telah lolos.
 
@@ -29,7 +29,35 @@ Alur demo inti: daftar/masuk → tambah pemasukan dan pengeluaran → edit/hapus
 
 Demo **hybrid hanya dipresentasikan sebagai jalur debug**, bukan fitur mandiri APK release: Auth/Firestore memakai staging cloud, sedangkan Functions memakai emulator lokal melalui `FUNCTIONS_EMULATOR_HOST` dan `FIREBASE_FUNCTIONS_PORT`. Komputer yang menjalankan Functions serta koneksi perangkat tetap diperlukan. Validator menerima override tersebut hanya pada staging non-rilis dan menolaknya pada release/production; jangan membawanya ke konfigurasi rilis.
 
-Untuk AI pada release, callable/model cloud harus disiapkan dan diuji pada target yang disetujui. Adanya UI chat atau keberhasilan demo hybrid tidak membuktikan AI release tersedia. Lihat [routing Firebase](frontend/lib/core/firebase_environment.dart), [gateway AI](frontend/lib/services/cloud_ai_chat_gateway.dart), dan [callable backend](backend/functions/src/index.js).
+Build hybrid untuk demo memakai mode **profile** (AOT, selancar release, tanpa banner debug; validator tetap menganggapnya non-rilis). Khusus build profile:
+
+- ditandatangani kunci rilis bila `frontend/android/key.properties` ada, sehingga bisa dipasang menimpa APK release tanpa uninstall dan sesi login tetap ada (`frontend/android/app/build.gradle.kts`);
+- HTTP tanpa TLS hanya diizinkan ke `127.0.0.1`/`localhost` (`frontend/android/app/src/profile/res/xml/network_security_config.xml`); lalu lintas lain tetap HTTPS. Build release tidak berubah.
+
+Langkah demo (Linux, HP Android tersambung USB dengan USB debugging aktif):
+
+1. Pastikan kunci Gemini ada di `backend/functions/.secret.local` sebagai `GEMINI_API_KEY=...` (diabaikan Git; jangan di-commit).
+2. Build dan pasang sekali dari `frontend/`:
+
+   ```bash
+   flutter build apk --profile --dart-define-from-file=config/firebase.staging.json \
+     --dart-define=FUNCTIONS_EMULATOR_HOST=127.0.0.1 --dart-define=FIREBASE_FUNCTIONS_PORT=5001
+   adb install -r build/app/outputs/flutter-apk/app-profile.apk
+   ```
+
+3. Setiap kali akan demo, dari `backend/` (terminal dibiarkan terbuka):
+
+   ```bash
+   adb reverse tcp:5001 tcp:5001
+   npx firebase emulators:start --only functions --project <ID project staging>
+   ```
+
+   Tunggu `All emulators ready`. Ulangi `adb reverse` bila kabel sempat dicabut. Functions emulator tanpa emulator Auth/Firestore memakai layanan **cloud staging** (kuota dan penghitungan pemakaian tercatat di Firestore staging).
+4. Di HP buka tab **Asisten AI** → *Tinjau privasi AI* → centang persetujuan → *Setuju untuk sesi ini*.
+
+Laptop perlu internet (Gemini dan Firestore). Bila Functions tidak berjalan, chat menampilkan "Pesan belum terkirim" dan tombol *Coba lagi*; fitur lain tetap normal.
+
+Untuk AI pada release, callable/model cloud harus disiapkan dan diuji pada target yang disetujui (deploy Functions membutuhkan paket Blaze, `firebase functions:secrets:set GEMINI_API_KEY`, dan registrasi App Check). Adanya UI chat atau keberhasilan demo hybrid tidak membuktikan AI release tersedia; pada APK release saat ini callable belum ter-deploy (HTTP 404) sehingga tab Asisten AI menampilkan "Pesan belum terkirim". Lihat [routing Firebase](frontend/lib/core/firebase_environment.dart), [gateway AI](frontend/lib/services/cloud_ai_chat_gateway.dart), dan [callable backend](backend/functions/src/index.js).
 
 ## Instalasi APK Android
 
@@ -294,7 +322,7 @@ Profil dibuat idempoten ketika dokumen belum ada. Penyimpanan berikutnya hanya m
 
 Satu stream transaksi aktif mengisi Dasbor, Transaksi, Data, dan Analitik. Logout/pergantian UID membatalkan stream, membersihkan data, dan mengabaikan callback sesi lama. Tidak ada fallback transaksi dummy saat error. UI membedakan loading, kosong, cache, write tertunda, dan error/retry; sukses mutasi menunggu konfirmasi repository. Bootstrap profil dan create transaksi melalui transaction membutuhkan koneksi server. Cache mengikuti SDK/platform; belum ada antrean offline khusus. Profil dimuat saat membuka sesi/retry, belum realtime antarperangkat.
 
-Foto masih lokal pada sesi/perangkat dan dikosongkan saat logout/pergantian akun; belum Firebase Storage. Aset/rekening tetap berlabel data contoh dan tidak berubah akibat CRUD transaksi. Analitik serta CSV dihitung di perangkat; ringkasan notifikasi bukan push notification. Backlog berikutnya: aset/rekening cloud dan mutasi saldo, anggaran/target tabungan, Storage, serta FCM. Cloud Functions dan alur hapus akun sudah ada dalam kode; deployment dan verifikasi cloud menyeluruh tetap pekerjaan terpisah.
+Foto masih lokal pada sesi/perangkat dan dikosongkan saat logout/pergantian akun; belum Firebase Storage. Pencatatan aset/rekening belum tersedia; tab Aset diganti tab Asisten AI dan kode `AssetPage`/`AssetCalculator` dipertahankan untuk pengembangan berikutnya. Analitik serta CSV dihitung di perangkat; ringkasan notifikasi bukan push notification. Backlog berikutnya: aset/rekening cloud dan mutasi saldo, anggaran/target tabungan, Storage, serta FCM. Cloud Functions dan alur hapus akun sudah ada dalam kode; deployment dan verifikasi cloud menyeluruh tetap pekerjaan terpisah.
 
 ## Verifikasi dan handoff
 

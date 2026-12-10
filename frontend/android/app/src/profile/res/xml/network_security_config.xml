@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Demo hybrid (profile): HTTP hanya ke Functions Emulator di laptop
+         lewat `adb reverse` (127.0.0.1). Lalu lintas lain tetap wajib HTTPS. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

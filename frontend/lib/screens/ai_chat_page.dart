@@ -238,7 +238,16 @@ class _AiChatPageState extends State<AiChatPage> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Asisten SIMANJA'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.smart_toy_outlined),
+            SizedBox(width: 10),
+            Flexible(
+              child: Text('Asisten SIMANJA', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Privasi asisten',
@@ -513,7 +522,7 @@ class _AiChatPageState extends State<AiChatPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.chat_bubble_outline, size: 36),
+        const Icon(Icons.smart_toy_outlined, size: 36),
         const SizedBox(height: 12),
         Text(
           'Apa yang ingin kamu tanyakan?',
